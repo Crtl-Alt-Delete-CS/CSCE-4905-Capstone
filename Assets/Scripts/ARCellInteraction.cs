@@ -56,6 +56,10 @@ public class ARCellInteraction : MonoBehaviour
     public bool isTrackedImage = false;
 
     public GameObject CurrentCell => spawnedObject;
+    public GameObject AnimalCellPrefab => animalCellPrefab;
+    public GameObject PlantCellPrefab => plantCellPrefab;
+    public GameObject BacterialCellPrefab => bacterialCellPrefab;
+    public GameObject FungalCellPrefab => fungalCellPrefab;
     public event System.Action<GameObject> OnActiveCellChanged;
     public event System.Action OnCellReset;
 

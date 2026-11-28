@@ -141,12 +141,36 @@ public class OrganelleSelectionManager : MonoBehaviour
 
         if (infoUI != null)
         {
-            OrganelleData data = target.GetComponentInParent<OrganelleData>();
+            OrganelleData data = FindOrganelleData(target);
             if (data != null)
                 infoUI.DisplayOrganelle(data);
             else
                 Debug.LogWarning($"OrganelleData script is missing on {target.gameObject.name}");
         }
+    }
+
+    private static OrganelleData FindOrganelleData(OrganelleTarget target)
+    {
+        if (target == null)
+            return null;
+
+        OrganelleData data = target.GetComponentInParent<OrganelleData>();
+        if (data != null)
+            return data;
+
+        // GolgiApparatus_type* is paired with BubbleGolgi which carries the shared Golgi OrganelleData.
+        if (target.name.StartsWith("GolgiApparatus", StringComparison.OrdinalIgnoreCase))
+        {
+            CellOrganelleSetup cell = target.GetComponentInParent<CellOrganelleSetup>();
+            if (cell != null)
+            {
+                Transform bubbleGolgi = cell.transform.Find("BubbleGolgi");
+                if (bubbleGolgi != null)
+                    return bubbleGolgi.GetComponent<OrganelleData>();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

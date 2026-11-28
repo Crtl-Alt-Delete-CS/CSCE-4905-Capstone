@@ -63,8 +63,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private RectTransform safeAreaRoot;
     private GameObject splashScreen;
     private GameObject homeScreen;
+    private GameObject bottomNavigation;
     private GameObject placeholderOverlay;
     private TMP_Text placeholderTitle;
+    private CellLibraryUI cellLibraryUI;
+    private LibraryCellViewer libraryViewer;
+    private readonly Dictionary<string, TMP_Text> navTabLabels = new Dictionary<string, TMP_Text>();
     private LoadingBar loadingBar;
     private float loadingProgress;
     private Action startAR;
@@ -88,8 +92,19 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BuildCanvas();
         BuildSplash();
         BuildHome();
+        BuildLibrary();
+        CreateBottomNavigation(safeAreaRoot);
+        BuildPlaceholderOverlay(safeAreaRoot);
+        bottomNavigation.SetActive(false);
         ApplySafeArea();
         StartCoroutine(PlayStartupLoading());
+    }
+
+    public void PrepareForAR()
+    {
+        if (cellLibraryUI != null)
+            cellLibraryUI.HideAll();
+        ShowHome();
     }
 
     public void SetVisible(bool visible)
@@ -240,9 +255,26 @@ public sealed class HomeLoadingUI : MonoBehaviour
             CreateActionCard(content, actions[i]);
 
         CreateTipCard(content);
-        CreateBottomNavigation(homeScreen.transform);
-        BuildPlaceholderOverlay(homeScreen.transform);
         homeScreen.SetActive(false);
+    }
+
+    private void BuildLibrary()
+    {
+        libraryViewer = gameObject.AddComponent<LibraryCellViewer>();
+        libraryViewer.Initialize(theme);
+
+        cellLibraryUI = gameObject.AddComponent<CellLibraryUI>();
+        cellLibraryUI.Initialize(
+            safeAreaRoot,
+            theme,
+            roundedSprite,
+            circleSprite,
+            libraryViewer,
+            viewerOpen =>
+            {
+                if (bottomNavigation != null)
+                    bottomNavigation.SetActive(!viewerOpen);
+            });
     }
 
     private GameObject CreateScreen(string name, Color background)
@@ -390,14 +422,14 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     private void CreateBottomNavigation(Transform parent)
     {
-        GameObject nav = CreateImage("Bottom Navigation", parent, null, theme.CardSurface);
-        RectTransform navRect = nav.GetComponent<RectTransform>();
+        bottomNavigation = CreateImage("Bottom Navigation", parent, null, theme.CardSurface);
+        RectTransform navRect = bottomNavigation.GetComponent<RectTransform>();
         navRect.anchorMin = Vector2.zero;
         navRect.anchorMax = new Vector2(1f, 0f);
         navRect.pivot = new Vector2(0.5f, 0f);
         navRect.sizeDelta = new Vector2(0f, NavigationHeight);
 
-        HorizontalLayoutGroup layout = nav.AddComponent<HorizontalLayoutGroup>();
+        HorizontalLayoutGroup layout = bottomNavigation.AddComponent<HorizontalLayoutGroup>();
         layout.padding = new RectOffset(18, 18, 8, 8);
         layout.spacing = 6f;
         layout.childAlignment = TextAnchor.MiddleCenter;
@@ -406,19 +438,20 @@ public sealed class HomeLoadingUI : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = true;
 
+        navTabLabels.Clear();
         string[] labels = { "Home", "Scan", "Library", "Accessibility" };
         for (int i = 0; i < labels.Length; i++)
         {
             string label = labels[i];
             Color color = i == 0 ? theme.Primary : theme.MutedText;
-            Button item = CreateTextButton(label, nav.transform, 17, color, () =>
+            Button item = CreateTextButton(label, bottomNavigation.transform, 17, color, () =>
             {
                 if (label == "Home")
                     ShowHome();
                 else if (label == "Scan")
                     ShowPlaceholder("Scan to Load Cell");
                 else if (label == "Library")
-                    ShowPlaceholder("Browse Cell Library");
+                    ShowLibrary();
                 else
                     ShowPlaceholder("Accessibility");
             });
@@ -432,6 +465,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
                 text.enableAutoSizing = true;
                 text.fontSizeMin = 12f;
                 text.fontSizeMax = 17f;
+                navTabLabels[label] = text;
             }
         }
     }
@@ -470,7 +504,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         CreateActionButton("Done", panel.transform, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.25f), true, () =>
         {
             placeholderOverlay.SetActive(false);
-            ShowHome();
         });
 
     }
@@ -479,11 +512,18 @@ public sealed class HomeLoadingUI : MonoBehaviour
     {
         if (destination == HomeDestination.AR)
         {
+            PrepareForAR();
             startAR?.Invoke();
             return;
         }
 
-        ShowPlaceholder(destination == HomeDestination.Scan ? "Scan to Load Cell" : "Browse Cell Library");
+        if (destination == HomeDestination.Library)
+        {
+            ShowLibrary();
+            return;
+        }
+
+        ShowPlaceholder("Scan to Load Cell");
     }
 
     private void ShowPlaceholder(string title)
@@ -496,14 +536,43 @@ public sealed class HomeLoadingUI : MonoBehaviour
         placeholderOverlay.SetActive(true);
     }
 
-    private void ShowHome()
+    public void ShowHome()
+    {
+        if (splashScreen != null)
+            splashScreen.SetActive(false);
+        if (placeholderOverlay != null)
+            placeholderOverlay.SetActive(false);
+        if (cellLibraryUI != null)
+            cellLibraryUI.HideAll();
+        if (homeScreen != null)
+            homeScreen.SetActive(true);
+        if (bottomNavigation != null)
+            bottomNavigation.SetActive(true);
+        SetActiveNavTab("Home");
+    }
+
+    private void ShowLibrary()
     {
         if (splashScreen != null)
             splashScreen.SetActive(false);
         if (placeholderOverlay != null)
             placeholderOverlay.SetActive(false);
         if (homeScreen != null)
-            homeScreen.SetActive(true);
+            homeScreen.SetActive(false);
+        if (cellLibraryUI != null)
+            cellLibraryUI.ShowCatalog();
+        if (bottomNavigation != null)
+            bottomNavigation.SetActive(true);
+        SetActiveNavTab("Library");
+    }
+
+    private void SetActiveNavTab(string activeLabel)
+    {
+        foreach (KeyValuePair<string, TMP_Text> pair in navTabLabels)
+        {
+            if (pair.Value != null)
+                pair.Value.color = pair.Key == activeLabel ? theme.Primary : theme.MutedText;
+        }
     }
 
     private IEnumerator PlayStartupLoading()

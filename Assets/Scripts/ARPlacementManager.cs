@@ -1,6 +1,7 @@
     using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.InputSystem.XR;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -22,6 +23,8 @@ public class ARPlacementManager : MonoBehaviour
     [SerializeField] private ARPlaneManager planeManager;
     [SerializeField] private ARSession arSession;
     [SerializeField] private ARCameraManager arCameraManager;
+    private ARCameraBackground arCameraBackground;
+    private TrackedPoseDriver cameraPoseDriver;
     private HomeLoadingUI homeUI;
 
     private GameObject arControls;
@@ -64,6 +67,12 @@ public class ARPlacementManager : MonoBehaviour
         if (arCameraManager == null)
             arCameraManager = FindFirstObjectByType<ARCameraManager>();
 
+        if (arCameraManager != null)
+        {
+            arCameraBackground = arCameraManager.GetComponent<ARCameraBackground>();
+            cameraPoseDriver = arCameraManager.GetComponent<TrackedPoseDriver>();
+        }
+
         if (imageManager == null)
             imageManager = GetComponent<ARTrackedImageManager>();
 
@@ -78,6 +87,13 @@ public class ARPlacementManager : MonoBehaviour
 
         if (cellControlsPanel == null)
             cellControlsPanel = FindObjectByName("ControlsPanel");
+
+        if (cellControlsPanel == null)
+        {
+            CellControlsSidebar sidebar = FindAnyObjectByType<CellControlsSidebar>(FindObjectsInactive.Include);
+            if (sidebar != null)
+                cellControlsPanel = sidebar.gameObject;
+        }
 
         crossSectionController = GetComponent<CellCrossSectionController>();
         if (crossSectionController == null)
@@ -250,7 +266,10 @@ public class ARPlacementManager : MonoBehaviour
     private void EnterAR()
     {
         if (homeUI != null)
+        {
+            homeUI.PrepareForAR();
             homeUI.SetVisible(false);
+        }
 
         SetARExperienceActive(true);
     }
@@ -328,7 +347,7 @@ public class ARPlacementManager : MonoBehaviour
                 cellInteraction.ClearSpawned();
             }
 
-            cellInteraction.enabled = true;
+            cellInteraction.enabled = arExperienceActive;
         }
 
         if (cellControlsPanel != null)
@@ -356,6 +375,12 @@ public class ARPlacementManager : MonoBehaviour
 
         if (arCameraManager != null)
             arCameraManager.enabled = active;
+
+        if (arCameraBackground != null)
+            arCameraBackground.enabled = active;
+
+        if (cameraPoseDriver != null)
+            cameraPoseDriver.enabled = active;
 
         ApplyMode();
 

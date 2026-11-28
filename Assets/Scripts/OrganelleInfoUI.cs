@@ -52,6 +52,13 @@ public class OrganelleInfoUI : MonoBehaviour
         if (panelRoot == null)
             return;
 
+        Canvas parentCanvas = panelRoot.GetComponentInParent<Canvas>();
+        if (parentCanvas != null)
+        {
+            parentCanvas.overrideSorting = true;
+            parentCanvas.sortingOrder = 15;
+        }
+
         theme = AppUITheme.Load();
         if (theme == null)
             throw new System.InvalidOperationException("The AppUITheme asset is missing from Resources.");

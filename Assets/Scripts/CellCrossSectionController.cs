@@ -148,6 +148,12 @@ public class CellCrossSectionController : MonoBehaviour
         SetSliceAmount(0f);
     }
 
+    /// <summary>Binds a non-AR cell (such as the Library viewer model) to the cross-section controller.</summary>
+    public void BindCell(GameObject cell)
+    {
+        HandleActiveCellChanged(cell);
+    }
+
     private void HandleActiveCellChanged(GameObject cell)
     {
         if (boundCell == cell)
