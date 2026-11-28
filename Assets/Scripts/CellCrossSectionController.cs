@@ -28,8 +28,9 @@ public class CellCrossSectionController : MonoBehaviour
     private Shader crossSectionShader;
     private GameObject boundCell;
     private Transform boundsRoot;
-    private float minLocalY;
-    private float maxLocalY;
+    private Vector3 localCutNormal = Vector3.forward;
+    private float minCutOffset;
+    private float maxCutOffset;
     private bool hasBounds;
     private float sliceAmount;
     private bool materialsSwapped;
@@ -129,8 +130,12 @@ public class CellCrossSectionController : MonoBehaviour
     public void SetSliceAmount(float value)
     {
         float clamped = Mathf.Clamp01(value);
+        bool wasInactive = sliceAmount <= ActiveThreshold;
         bool changed = !Mathf.Approximately(clamped, sliceAmount);
         sliceAmount = clamped;
+
+        if (wasInactive && sliceAmount > ActiveThreshold)
+            RefreshBounds(resetCutDirection: true);
 
         ApplyCurrentSliceState();
 
@@ -147,7 +152,7 @@ public class CellCrossSectionController : MonoBehaviour
     {
         if (boundCell == cell)
         {
-            RefreshBounds();
+            RefreshBounds(resetCutDirection: true);
             ApplyCurrentSliceState();
             return;
         }
@@ -161,7 +166,7 @@ public class CellCrossSectionController : MonoBehaviour
         if (boundCell != null)
         {
             CaptureRenderers(boundCell);
-            RefreshBounds();
+            RefreshBounds(resetCutDirection: true);
         }
 
         ApplyCurrentSliceState();
@@ -174,7 +179,7 @@ public class CellCrossSectionController : MonoBehaviour
 
     private void HandleSingleViewChanged(bool _)
     {
-        RefreshBounds();
+        RefreshBounds(resetCutDirection: true);
         ApplyCurrentSliceState();
     }
 
@@ -182,7 +187,7 @@ public class CellCrossSectionController : MonoBehaviour
     {
         if (OrganelleSelectionManager.Instance != null && OrganelleSelectionManager.Instance.IsSingleView)
         {
-            RefreshBounds();
+            RefreshBounds(resetCutDirection: true);
             ApplyCurrentSliceState();
         }
     }
@@ -301,15 +306,18 @@ public class CellCrossSectionController : MonoBehaviour
         materialCache.Clear();
     }
 
-    private void RefreshBounds()
+    private void RefreshBounds(bool resetCutDirection = false)
     {
         hasBounds = false;
         boundsRoot = ResolveBoundsRoot();
         if (boundsRoot == null)
             return;
 
-        float minY = float.MaxValue;
-        float maxY = float.MinValue;
+        if (resetCutDirection || localCutNormal.sqrMagnitude < 0.0001f)
+            localCutNormal = ComputeLocalCutNormal(boundsRoot);
+
+        float minProj = float.MaxValue;
+        float maxProj = float.MinValue;
         bool found = false;
 
         Matrix4x4 rootWorldToLocal = boundsRoot.worldToLocalMatrix;
@@ -342,16 +350,34 @@ public class CellCrossSectionController : MonoBehaviour
             }
 
             Matrix4x4 toRootLocal = rootWorldToLocal * r.transform.localToWorldMatrix;
-            EncapsulateProjectedY(localBounds, toRootLocal, ref minY, ref maxY);
+            EncapsulateProjectedAxis(localBounds, toRootLocal, localCutNormal, ref minProj, ref maxProj);
             found = true;
         }
 
-        if (found && maxY > minY)
+        if (found && maxProj > minProj)
         {
-            minLocalY = minY;
-            maxLocalY = maxY;
+            minCutOffset = minProj;
+            maxCutOffset = maxProj;
             hasBounds = true;
         }
+    }
+
+    private static Vector3 ComputeLocalCutNormal(Transform root)
+    {
+        if (root == null)
+            return Vector3.forward;
+
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            Vector3 toCameraWS = cam.transform.position - root.position;
+            Vector3 toCameraLocal = root.InverseTransformDirection(toCameraWS);
+            toCameraLocal.y = 0f;
+            if (toCameraLocal.sqrMagnitude > 0.0001f)
+                return toCameraLocal.normalized;
+        }
+
+        return Vector3.forward;
     }
 
     private Transform ResolveBoundsRoot()
@@ -369,7 +395,7 @@ public class CellCrossSectionController : MonoBehaviour
         return boundCell.transform;
     }
 
-    private static void EncapsulateProjectedY(Bounds localBounds, Matrix4x4 matrix, ref float minY, ref float maxY)
+    private static void EncapsulateProjectedAxis(Bounds localBounds, Matrix4x4 matrix, Vector3 localAxis, ref float minProj, ref float maxProj)
     {
         Vector3 c = localBounds.center;
         Vector3 e = localBounds.extents;
@@ -381,9 +407,9 @@ public class CellCrossSectionController : MonoBehaviour
                 for (int sz = -1; sz <= 1; sz += 2)
                 {
                     Vector3 corner = new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z);
-                    float y = matrix.MultiplyPoint3x4(corner).y;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
+                    float proj = Vector3.Dot(matrix.MultiplyPoint3x4(corner), localAxis);
+                    if (proj < minProj) minProj = proj;
+                    if (proj > maxProj) maxProj = proj;
                 }
             }
         }
@@ -397,16 +423,16 @@ public class CellCrossSectionController : MonoBehaviour
             return;
         }
 
-        float maxCutY = maxLocalY + 0.005f;
-        float minCutY = Mathf.Lerp(maxLocalY, minLocalY, 0.9f);
-        float cutLocalY = Mathf.Lerp(maxCutY, minCutY, sliceAmount);
+        float maxCut = maxCutOffset + 0.005f;
+        float minCut = Mathf.Lerp(maxCutOffset, minCutOffset, 0.9f);
+        float cutOffset = Mathf.Lerp(maxCut, minCut, sliceAmount);
 
-        Vector3 planePointWS = boundsRoot.TransformPoint(new Vector3(0f, cutLocalY, 0f));
-        Vector3 planeNormalWS = boundsRoot.up.normalized;
+        Vector3 planePointWS = boundsRoot.TransformPoint(localCutNormal * cutOffset);
+        Vector3 planeNormalWS = boundsRoot.TransformDirection(localCutNormal).normalized;
         float planeDistance = -Vector3.Dot(planeNormalWS, planePointWS);
 
-        float worldHeight = Mathf.Abs(maxLocalY - minLocalY) * boundsRoot.lossyScale.y;
-        float edgeWidth = Mathf.Clamp(worldHeight * 0.006f, 0.0015f, 0.015f);
+        float worldSpan = Mathf.Abs(maxCutOffset - minCutOffset) * boundsRoot.TransformVector(localCutNormal).magnitude;
+        float edgeWidth = Mathf.Clamp(worldSpan * 0.006f, 0.0015f, 0.015f);
 
         globalClipEnabled = true;
         globalPlaneNormal = planeNormalWS;

@@ -11,7 +11,8 @@ public class OrganelleTarget : MonoBehaviour
     [SerializeField] private string organelleName = "Organelle";
 
     [Header("Outline")]
-    [SerializeField] private Color outlineColor = new Color(1f, 0.85f, 0.1f, 1f);
+    [SerializeField] private bool useThemeColor = true;
+    [SerializeField] private Color outlineColor = new Color(0f, 0.83137256f, 0.6666667f, 1f);
     [SerializeField] private float outlinePixels = 3f;
 
     public string OrganelleName => organelleName;
@@ -58,9 +59,17 @@ public class OrganelleTarget : MonoBehaviour
         if (shader == null)
             return;
 
+        Color color = outlineColor;
+        if (useThemeColor)
+        {
+            AppUITheme theme = AppUITheme.Load();
+            if (theme != null)
+                color = theme.Primary;
+        }
+
         outlineMaterial = new Material(shader);
         outlineMaterial.name = "Organelle Outline";
-        outlineMaterial.SetColor(OutlineColorId, outlineColor);
+        outlineMaterial.SetColor(OutlineColorId, color);
         outlineMaterial.SetFloat(OutlinePixelsId, outlinePixels);
 
         Renderer[] renderers = GetComponentsInChildren<Renderer>(true);

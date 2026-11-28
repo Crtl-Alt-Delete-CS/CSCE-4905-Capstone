@@ -2,7 +2,7 @@ Shader "BioVisionAR/OrganelleOutline"
 {
     Properties
     {
-        _OutlineColor ("Outline Color", Color) = (1, 0.85, 0.1, 1)
+        _OutlineColor ("Outline Color", Color) = (0, 0.8313726, 0.6666667, 1)
         _OutlinePixels ("Outline Width (pixels)", Float) = 3
     }
 
