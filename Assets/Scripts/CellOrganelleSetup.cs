@@ -26,11 +26,15 @@ public class CellOrganelleSetup : MonoBehaviour
         "PlasmaMembrane",
         "Cytoskeleton",
         "Cytoplasm",
-        
+
+        //Bacterial-cell
+        "Capsule",
+        "Pilli",
+        "Pili",
     };
 
     // Groups whose children together form ONE organelle (nucleus = envelope + pores + nucleolus).
-    private static readonly HashSet<string> WholeGroup = new HashSet<string> {"Nucleus" ,"Reticulum" };
+    private static readonly HashSet<string> WholeGroup = new HashSet<string> { "Nucleus", "Reticulum", "DNA" };
 
     //private static readonly Dictionary<string, (string name, string[] pages)> Info = new Dictionary<string, (string, string[])>
     //{
