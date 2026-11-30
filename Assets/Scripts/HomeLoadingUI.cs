@@ -63,6 +63,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private RectTransform safeAreaRoot;
     private GameObject splashScreen;
     private GameObject homeScreen;
+    private GameObject accessibilityScreen;
     private GameObject placeholderOverlay;
     private TMP_Text placeholderTitle;
     private LoadingBar loadingBar;
@@ -242,6 +243,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         CreateTipCard(content);
         CreateBottomNavigation(homeScreen.transform);
         BuildPlaceholderOverlay(homeScreen.transform);
+        BuildAccessibilityPage();
         homeScreen.SetActive(false);
     }
 
@@ -420,7 +422,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
                 else if (label == "Library")
                     ShowPlaceholder("Browse Cell Library");
                 else
-                    ShowPlaceholder("Accessibility");
+                    ShowAccessibilityPage();
             });
             LayoutElement itemLayout = item.gameObject.AddComponent<LayoutElement>();
             itemLayout.minWidth = 52f;
@@ -433,6 +435,152 @@ public sealed class HomeLoadingUI : MonoBehaviour
                 text.fontSizeMin = 12f;
                 text.fontSizeMax = 17f;
             }
+        }
+    }
+
+    private void BuildAccessibilityPage()
+    {
+        accessibilityScreen = CreateScreen("Accessibility", theme.AppBackground);
+
+        Button homeButton = CreateTextButton("‹  Home", accessibilityScreen.transform, 16, theme.Primary, ShowHome);
+        RectTransform homeButtonRect = homeButton.GetComponent<RectTransform>();
+        homeButtonRect.anchorMin = new Vector2(0.06f, 0.92f);
+        homeButtonRect.anchorMax = new Vector2(0.36f, 0.99f);
+        homeButtonRect.offsetMin = Vector2.zero;
+        homeButtonRect.offsetMax = Vector2.zero;
+        TMP_Text homeLabel = homeButton.GetComponentInChildren<TMP_Text>();
+        if (homeLabel != null)
+            homeLabel.alignment = TextAlignmentOptions.Left;
+
+        TMP_Text title = CreateText("Accessibility", accessibilityScreen.transform, 26, FontStyles.Bold, theme.MainText, TextAlignmentOptions.Right);
+        title.rectTransform.anchorMin = new Vector2(0.40f, 0.92f);
+        title.rectTransform.anchorMax = new Vector2(0.94f, 0.99f);
+        title.rectTransform.offsetMin = Vector2.zero;
+        title.rectTransform.offsetMax = Vector2.zero;
+
+        TMP_Text subtitle = CreateText(
+            "Accessibility Subtitle",
+            accessibilityScreen.transform,
+            14,
+            FontStyles.Normal,
+            theme.MutedText,
+            TextAlignmentOptions.Center
+        );
+        subtitle.text = "Accessibility options and support";
+        subtitle.rectTransform.anchorMin = new Vector2(0.06f, 0.86f);
+        subtitle.rectTransform.anchorMax = new Vector2(0.94f, 0.91f);
+        subtitle.rectTransform.offsetMin = Vector2.zero;
+        subtitle.rectTransform.offsetMax = Vector2.zero;
+
+        RectTransform scrollRect = CreateRect("Accessibility Scroll View", accessibilityScreen.transform);
+        scrollRect.anchorMin = Vector2.zero;
+        scrollRect.anchorMax = Vector2.one;
+        scrollRect.offsetMin = Vector2.zero;
+        scrollRect.offsetMax = new Vector2(0f, -116f);
+
+        ScrollRect scroll = scrollRect.gameObject.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 36f;
+
+        GameObject viewportObject = CreateImage("Accessibility Viewport", scrollRect, null, Color.white);
+        viewportObject.GetComponent<Image>().color = Color.clear;
+        viewportObject.GetComponent<Image>().raycastTarget = true;
+        RectTransform viewport = viewportObject.GetComponent<RectTransform>();
+        Stretch(viewport);
+        viewportObject.AddComponent<RectMask2D>();
+        scroll.viewport = viewport;
+
+        RectTransform content = CreateRect("Accessibility Content", viewport);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = Vector2.zero;
+        VerticalLayoutGroup contentLayout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        contentLayout.padding = new RectOffset(22, 22, 16, 24);
+        contentLayout.spacing = 12f;
+        contentLayout.childAlignment = TextAnchor.UpperCenter;
+        contentLayout.childControlWidth = true;
+        contentLayout.childControlHeight = true;
+        contentLayout.childForceExpandWidth = true;
+        contentLayout.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        scroll.content = content;
+
+        CreateAccessibilitySection(
+            content,
+            "Display & readability",
+            "Place text-size, contrast, and readability settings here.",
+            "Text size control",
+            "Color contrast options"
+        );
+        CreateAccessibilitySection(
+            content,
+            "Audio & captions",
+            "Place narration, sound, and caption settings here.",
+            "Narration and sound control",
+            "Captions and transcripts"
+        );
+        accessibilityScreen.SetActive(false);
+    }
+
+    private void CreateAccessibilitySection(
+        Transform parent,
+        string title,
+        string description,
+        params string[] placeholders)
+    {
+        GameObject section = CreateImage(title + " Section", parent, roundedSprite, theme.Border);
+        section.AddComponent<LayoutElement>().preferredHeight = 88f + placeholders.Length * 60f;
+
+        GameObject surface = CreateImage("Section Surface", section.transform, roundedSprite, theme.CardSurface);
+        RectTransform surfaceRect = surface.GetComponent<RectTransform>();
+        Stretch(surfaceRect);
+        surfaceRect.offsetMin = Vector2.one;
+        surfaceRect.offsetMax = Vector2.one * -1f;
+        surface.AddComponent<LayoutElement>().ignoreLayout = true;
+
+        VerticalLayoutGroup layout = section.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(14, 14, 12, 12);
+        layout.spacing = 8f;
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        TMP_Text heading = CreateText("Section Heading", section.transform, 17, FontStyles.Bold, theme.MainText, TextAlignmentOptions.Left);
+        heading.text = title;
+        heading.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
+
+        TMP_Text summary = CreateText("Section Description", section.transform, 13, FontStyles.Normal, theme.MutedText, TextAlignmentOptions.Left);
+        summary.text = description;
+        summary.gameObject.AddComponent<LayoutElement>().preferredHeight = 32f;
+
+        for (int i = 0; i < placeholders.Length; i++)
+        {
+            GameObject placeholder = CreateImage("Placeholder - " + placeholders[i], section.transform, roundedSprite, theme.MutedSurface);
+            placeholder.AddComponent<LayoutElement>().preferredHeight = 52f;
+
+            TMP_Text label = CreateText("Placeholder Label", placeholder.transform, 14, FontStyles.Bold, theme.MainText, TextAlignmentOptions.Left);
+            label.text = placeholders[i];
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 11f;
+            label.fontSizeMax = 14f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+            Stretch(label.rectTransform);
+            label.rectTransform.offsetMin = new Vector2(12f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-104f, 0f);
+
+            TMP_Text marker = CreateText("Placeholder Marker", placeholder.transform, 10, FontStyles.Bold, theme.Primary, TextAlignmentOptions.Right);
+            marker.text = "PLACEHOLDER";
+            marker.rectTransform.anchorMin = new Vector2(0.68f, 0f);
+            marker.rectTransform.anchorMax = new Vector2(1f, 1f);
+            marker.rectTransform.offsetMin = new Vector2(0f, 0f);
+            marker.rectTransform.offsetMax = new Vector2(-12f, 0f);
         }
     }
 
@@ -502,8 +650,22 @@ public sealed class HomeLoadingUI : MonoBehaviour
             splashScreen.SetActive(false);
         if (placeholderOverlay != null)
             placeholderOverlay.SetActive(false);
+        if (accessibilityScreen != null)
+            accessibilityScreen.SetActive(false);
         if (homeScreen != null)
             homeScreen.SetActive(true);
+    }
+
+    private void ShowAccessibilityPage()
+    {
+        if (splashScreen != null)
+            splashScreen.SetActive(false);
+        if (placeholderOverlay != null)
+            placeholderOverlay.SetActive(false);
+        if (homeScreen != null)
+            homeScreen.SetActive(false);
+        if (accessibilityScreen != null)
+            accessibilityScreen.SetActive(true);
     }
 
     private IEnumerator PlayStartupLoading()
