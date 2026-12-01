@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -21,8 +22,19 @@ public sealed class HomeLoadingUI : MonoBehaviour
     {
         Scan,
         Library,
-        AR
+        AR,
+        StudentRole,
+        TeacherRole,
+        Quiz,
+        Practice,
+        ConfigureQuiz,
+        AssignActivity,
+        StudentProgress,
+        ClassroomSettings
     }
+
+    private readonly UserModeManager userMode =
+        new UserModeManager();
 
     private sealed class ScaledTextEntry
     {
@@ -79,8 +91,61 @@ public sealed class HomeLoadingUI : MonoBehaviour
         }
     };
 
+    private readonly HomeAction[] studentActions =
+{
+    new HomeAction
+    {
+        title = "Quiz Mode",
+        description = "Test your knowledge of cells and organelles.",
+        icon = "library",
+        destination = HomeDestination.Quiz
+    },
+    new HomeAction
+    {
+        title = "Practice Mode",
+        description = "Review cell structures and practice identifying organelles.",
+        icon = "ar",
+        destination = HomeDestination.Practice
+    }
+};
+
+    private readonly HomeAction[] teacherActions =
+{
+    new HomeAction
+    {
+        title = "Configure Quiz",
+        description = "Customize quiz questions and difficulty.",
+        icon = "library",
+        destination = HomeDestination.ConfigureQuiz
+    },
+    new HomeAction
+    {
+        title = "Assign Activity",
+        description = "Prepare learning activities for your students.",
+        icon = "library",
+        destination = HomeDestination.AssignActivity
+    },
+    new HomeAction
+    {
+        title = "Student Progress",
+        description = "Review student learning and quiz performance.",
+        icon = "ar",
+        destination = HomeDestination.StudentProgress
+    },
+    new HomeAction
+    {
+        title = "Classroom Settings",
+        description = "Manage available cells and student permissions.",
+        icon = "ar",
+        destination = HomeDestination.ClassroomSettings
+    }
+};
+
+    private GameObject teacherSection;
+    private ClassroomSettingsUI classroomSettingsUI;
     private const float CardHeight = 122f;
     private const float NavigationHeight = 76f;
+
     private readonly string[] loadingTasks =
     {
         "Checking AR support…",
@@ -91,18 +156,27 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private AccessibilityManager accessibility;
     private Canvas canvas;
     private RectTransform safeAreaRoot;
+
     private GameObject splashScreen;
     private GameObject homeScreen;
     private GameObject homeScrollView;
     private GameObject accessibilityScrollView;
+    private GameObject roleSelectionScreen;
     private GameObject placeholderOverlay;
+
+    private TMP_Text homeRoleLabel;
+    private TMP_Text homeHeading;
+    private TMP_Text homeSubtitle;
     private TMP_Text placeholderTitle;
+
     private LoadingBar loadingBar;
     private float loadingProgress;
     private Action startAR;
+
     private Rect lastSafeArea;
     private int screenWidth;
     private int screenHeight;
+
     private Sprite roundedSprite;
     private Sprite circleSprite;
     private string activeTab = "Home";
@@ -122,9 +196,18 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         roundedSprite = CreateSolidSprite(64, 14, false);
         circleSprite = CreateSolidSprite(64, 0, true);
+
         BuildCanvas();
         BuildSplash();
         BuildHome();
+        BuildRoleSelection();
+
+        classroomSettingsUI = new ClassroomSettingsUI(
+            safeAreaRoot,
+            theme,
+            roundedSprite,
+            ShowHome);
+
         ApplySafeArea();
 
         accessibility.OnSettingsChanged -= ApplyAccessibilitySettings;
@@ -142,8 +225,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     private void Update()
     {
-        if (Screen.width != screenWidth || Screen.height != screenHeight || Screen.safeArea != lastSafeArea)
+        if (Screen.width != screenWidth ||
+            Screen.height != screenHeight ||
+            Screen.safeArea != lastSafeArea)
+        {
             ApplySafeArea();
+        }
     }
 
     private void OnDestroy()
@@ -152,10 +239,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
             accessibility.OnSettingsChanged -= ApplyAccessibilitySettings;
         if (roundedSprite != null)
             Destroy(roundedSprite);
+
         if (circleSprite != null)
             Destroy(circleSprite);
+
         foreach (Sprite iconSprite in iconSprites)
             Destroy(iconSprite);
+
         foreach (Texture2D iconTexture in iconTextures)
             Destroy(iconTexture);
     }
@@ -207,20 +297,39 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     private void BuildCanvas()
     {
-        GameObject canvasObject = new GameObject("Splash and Home UI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        GameObject canvasObject = new GameObject(
+            "Splash and Home UI",
+            typeof(Canvas),
+            typeof(CanvasScaler),
+            typeof(GraphicRaycaster));
+
         canvasObject.transform.SetParent(transform, false);
+
         canvas = canvasObject.GetComponent<Canvas>();
+
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 10;
 
-        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(390f, 844f);
+        CanvasScaler scaler =
+            canvasObject.GetComponent<CanvasScaler>();
+
+        scaler.uiScaleMode =
+            CanvasScaler.ScaleMode.ScaleWithScreenSize;
+
+        scaler.referenceResolution =
+            new Vector2(390f, 844f);
+
         scaler.matchWidthOrHeight = 0.5f;
 
-        safeAreaRoot = CreateRect("Safe Area", canvasObject.transform);
+        safeAreaRoot =
+            CreateRect("Safe Area", canvasObject.transform);
+
         Stretch(safeAreaRoot);
     }
+
+    // =====================================================
+    // SPLASH SCREEN
+    // =====================================================
 
     private void BuildSplash()
     {
@@ -231,9 +340,17 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         AddDecorativeCircles(splashScreen.transform);
 
-        RectTransform stack = CreateRect("Loading Content", splashScreen.transform);
-        SetAnchors(stack, new Vector2(0.1f, 0.17f), new Vector2(0.9f, 0.83f));
-        VerticalLayoutGroup layout = stack.gameObject.AddComponent<VerticalLayoutGroup>();
+        RectTransform stack =
+            CreateRect("Loading Content", splashScreen.transform);
+
+        SetAnchors(
+            stack,
+            new Vector2(0.1f, 0.17f),
+            new Vector2(0.9f, 0.83f));
+
+        VerticalLayoutGroup layout =
+            stack.gameObject.AddComponent<VerticalLayoutGroup>();
+
         layout.childAlignment = TextAnchor.MiddleCenter;
         layout.spacing = 16f;
         layout.childControlWidth = true;
@@ -249,6 +366,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         logoLayout.preferredHeight = 136f;
         logoLayout.flexibleWidth = 0f;
         logoLayout.flexibleHeight = 0f;
+
         CreateLogoMark(logo.transform);
 
         TMP_Text title = CreateText("BioVisionAR", stack, 42, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Center);
@@ -261,20 +379,33 @@ public sealed class HomeLoadingUI : MonoBehaviour
         RegisterText(subtitle);
         RegisterLayout(subtitle.gameObject.AddComponent<LayoutElement>(), 28f, 0f, 0.8f);
 
-        GameObject loadingBarPrefab = Resources.Load<GameObject>("Prefabs/LoadingBar");
-        if (loadingBarPrefab == null)
-            throw new InvalidOperationException("The LoadingBar prefab is missing from Resources.");
+        GameObject loadingBarPrefab =
+            Resources.Load<GameObject>("Prefabs/LoadingBar");
 
-        GameObject loadingBarObject = Instantiate(loadingBarPrefab, stack, false);
+        if (loadingBarPrefab == null)
+        {
+            throw new InvalidOperationException(
+                "The LoadingBar prefab is missing from Resources.");
+        }
+
+        GameObject loadingBarObject =
+            Instantiate(loadingBarPrefab, stack, false);
+
         loadingBarObject.name = "Loading Bar";
-        LayoutElement prefabLayout = loadingBarObject.GetComponent<LayoutElement>();
+
+        LayoutElement prefabLayout =
+            loadingBarObject.GetComponent<LayoutElement>();
+
         if (prefabLayout == null)
             prefabLayout = loadingBarObject.AddComponent<LayoutElement>();
         RegisterLayout(prefabLayout, 108f, 0f, 0.5f);
         loadingBar = loadingBarObject.GetComponent<LoadingBar>();
 
         loadingProgress = 0f;
-        loadingBar.SetProgress(loadingProgress, loadingTasks[0] + "  0%");
+
+        loadingBar.SetProgress(
+            loadingProgress,
+            loadingTasks[0] + "  0%");
 
         Button skipButton = CreateTextButton("Skip", stack, 16, palette.MutedText, () => ShowHome());
         TMP_Text skipLabel = skipButton.GetComponentInChildren<TMP_Text>();
@@ -284,6 +415,102 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         splashScreen.SetActive(true);
     }
+
+    // =====================================================
+    // TEACHER / STUDENT ROLE SELECTION
+    // =====================================================
+
+    private void BuildRoleSelection()
+    {
+        roleSelectionScreen = CreateScreen(
+            "Role Selection",
+            theme.AppBackground);
+
+        AddDecorativeCircles(
+            roleSelectionScreen.transform);
+
+        RectTransform stack = CreateRect(
+            "Role Selection Content",
+            roleSelectionScreen.transform);
+
+        SetAnchors(
+            stack,
+            new Vector2(0.06f, 0.04f),
+            new Vector2(0.94f, 0.96f));
+
+        VerticalLayoutGroup layout =
+            stack.gameObject.AddComponent<VerticalLayoutGroup>();
+
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.spacing = 14f;
+        layout.childControlWidth = true;
+        layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
+
+        TMP_Text brand = CreateText(
+            "BioVisionAR",
+            stack,
+            34,
+            FontStyles.Bold,
+            theme.MainText,
+            TextAlignmentOptions.Center);
+
+        brand.enableAutoSizing = true;
+        brand.fontSizeMin = 24f;
+        brand.fontSizeMax = 34f;
+
+        brand.gameObject
+            .AddComponent<LayoutElement>()
+            .preferredHeight = 48f;
+
+        TMP_Text subtitle = CreateText(
+            "Choose your learning experience",
+            stack,
+            17,
+            FontStyles.Normal,
+            theme.MutedText,
+            TextAlignmentOptions.Center);
+
+        subtitle.gameObject
+            .AddComponent<LayoutElement>()
+            .preferredHeight = 52f;
+
+        CreateActionCard(
+            stack,
+            new HomeAction
+            {
+                title = "Student Mode",
+                description =
+                    "Explore cells and learn about organelles.",
+                icon = "library",
+                destination = HomeDestination.StudentRole
+            });
+
+        CreateActionCard(
+            stack,
+            new HomeAction
+            {
+                title = "Teacher Mode",
+                description =
+                    "For teachers and administrators.",
+                icon = "ar",
+                destination = HomeDestination.TeacherRole
+            });
+
+        roleSelectionScreen.SetActive(false);
+    }
+
+    private void SwitchUserMode()
+    {
+        userMode.Clear();
+
+        ShowHome();
+    }
+
+    // =====================================================
+    // HOME SCREEN
+    // =====================================================
 
     private void BuildHome()
     {
@@ -330,31 +557,55 @@ public sealed class HomeLoadingUI : MonoBehaviour
         scrollRect.offsetMin = new Vector2(0f, NavigationHeight);
         scrollRoot = scrollRect.gameObject;
 
-        ScrollRect scroll = scrollRect.gameObject.AddComponent<ScrollRect>();
+        ScrollRect scroll =
+            scrollRect.gameObject.AddComponent<ScrollRect>();
+
         scroll.horizontal = false;
         scroll.vertical = true;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
+
+        scroll.movementType =
+            ScrollRect.MovementType.Clamped;
+
         scroll.scrollSensitivity = 36f;
 
-        GameObject viewportObject = CreateImage("Viewport", scrollRect, null, Color.white);
-        viewportObject.GetComponent<Image>().color = Color.clear;
-        viewportObject.GetComponent<Image>().raycastTarget = true;
-        RectTransform viewport = viewportObject.GetComponent<RectTransform>();
+        GameObject viewportObject = CreateImage(
+            "Viewport",
+            scrollRect,
+            null,
+            Color.white);
+
+        viewportObject.GetComponent<Image>().color =
+            Color.clear;
+
+        viewportObject.GetComponent<Image>().raycastTarget =
+            true;
+
+        RectTransform viewport =
+            viewportObject.GetComponent<RectTransform>();
+
         Stretch(viewport);
+
         viewportObject.AddComponent<RectMask2D>();
+
         scroll.viewport = viewport;
 
-        RectTransform content = CreateRect("Content", viewport);
+        RectTransform content =
+            CreateRect("Content", viewport);
+
         content.anchorMin = new Vector2(0f, 1f);
         content.anchorMax = new Vector2(1f, 1f);
         content.pivot = new Vector2(0.5f, 1f);
+
         content.anchoredPosition = Vector2.zero;
         content.sizeDelta = Vector2.zero;
 
         VerticalLayoutGroup contentLayout = content.gameObject.AddComponent<VerticalLayoutGroup>();
         contentLayout.padding = new RectOffset(22, 22, 26, 22);
         contentLayout.spacing = 14f;
-        contentLayout.childAlignment = TextAnchor.UpperCenter;
+
+        contentLayout.childAlignment =
+            TextAnchor.UpperCenter;
+
         contentLayout.childControlWidth = true;
         contentLayout.childControlHeight = true;
         contentLayout.childForceExpandWidth = true;
@@ -373,7 +624,14 @@ public sealed class HomeLoadingUI : MonoBehaviour
         UIThemePalette palette = accessibility.CurrentPalette;
         RectTransform content = CreateScrollPage("Accessibility Scroll View", parent, out accessibilityScrollView);
 
-        TMP_Text eyebrow = CreateText("ACCESSIBILITY", content, 12, FontStyles.Bold, palette.Primary, TextAlignmentOptions.Left);
+        TMP_Text eyebrow = CreateText(
+            "ACCESSIBILITY",
+            content,
+            12,
+            FontStyles.Bold,
+            palette.Primary,
+            TextAlignmentOptions.Left);
+
         eyebrow.characterSpacing = 2f;
         BindTheme(p => eyebrow.color = p.Primary);
         RegisterText(eyebrow);
@@ -696,10 +954,22 @@ public sealed class HomeLoadingUI : MonoBehaviour
         }
     }
 
-    private GameObject CreateScreen(string name, Color background)
+    // =====================================================
+    // SCREEN AND DECORATIVE ELEMENTS
+    // =====================================================
+
+    private GameObject CreateScreen(
+        string name,
+        Color background)
     {
-        GameObject screen = CreateImage(name, safeAreaRoot, null, background);
+        GameObject screen = CreateImage(
+            name,
+            safeAreaRoot,
+            null,
+            background);
+
         Stretch(screen.GetComponent<RectTransform>());
+
         return screen;
     }
 
@@ -718,8 +988,15 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     private Image CreateCircle(Transform parent, Vector2 anchor, float size, Color color)
     {
-        GameObject circle = CreateImage("Background Circle", parent, circleSprite, color);
-        RectTransform rect = circle.GetComponent<RectTransform>();
+        GameObject circle = CreateImage(
+            "Background Circle",
+            parent,
+            circleSprite,
+            color);
+
+        RectTransform rect =
+            circle.GetComponent<RectTransform>();
+
         rect.anchorMin = anchor;
         rect.anchorMax = anchor;
         rect.sizeDelta = new Vector2(size, size);
@@ -731,8 +1008,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
         UIThemePalette palette = accessibility.CurrentPalette;
         Image ring = CreateImage("Logo Ring", parent, circleSprite, palette.Primary).GetComponent<Image>();
         RectTransform ringRect = ring.rectTransform;
-        ringRect.anchorMin = new Vector2(0.12f, 0.12f);
-        ringRect.anchorMax = new Vector2(0.88f, 0.88f);
+
+        ringRect.anchorMin =
+            new Vector2(0.12f, 0.12f);
+
+        ringRect.anchorMax =
+            new Vector2(0.88f, 0.88f);
+
         ringRect.offsetMin = Vector2.zero;
         ringRect.offsetMax = Vector2.zero;
 
@@ -754,7 +1036,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
         });
     }
 
-    private void CreateActionCard(Transform parent, HomeAction action)
+    // =====================================================
+    // HOME ACTION CARDS
+    // =====================================================
+
+    private void CreateActionCard(
+        Transform parent,
+        HomeAction action)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
         GameObject card = CreateImage(action.title + " Card", parent, roundedSprite, palette.Border);
@@ -772,7 +1060,9 @@ public sealed class HomeLoadingUI : MonoBehaviour
         Image cardSurfaceImage = cardSurface.GetComponent<Image>();
         cardSurfaceImage.raycastTarget = false;
 
-        Button button = card.AddComponent<Button>();
+        Button button =
+            card.AddComponent<Button>();
+
         button.transition = Selectable.Transition.None;
         button.targetGraphic = cardImage;
         button.onClick.AddListener(() => SelectAction(action.destination));
@@ -792,11 +1082,22 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         TMP_Text title = CreateText("Action Title", card.transform, 18, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Left);
         title.text = action.title;
-        RectTransform titleRect = title.rectTransform;
-        titleRect.anchorMin = new Vector2(0f, 0.59f);
-        titleRect.anchorMax = new Vector2(1f, 0.92f);
-        titleRect.offsetMin = new Vector2(80f, 0f);
-        titleRect.offsetMax = new Vector2(-42f, 0f);
+
+        RectTransform titleRect =
+            title.rectTransform;
+
+        titleRect.anchorMin =
+            new Vector2(0f, 0.59f);
+
+        titleRect.anchorMax =
+            new Vector2(1f, 0.92f);
+
+        titleRect.offsetMin =
+            new Vector2(80f, 0f);
+
+        titleRect.offsetMax =
+            new Vector2(-42f, 0f);
+
         title.enableAutoSizing = true;
         title.fontSizeMin = 16f;
         title.fontSizeMax = 18f;
@@ -806,11 +1107,22 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         TMP_Text description = CreateText("Action Description", card.transform, 14, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Left);
         description.text = action.description;
-        RectTransform descriptionRect = description.rectTransform;
-        descriptionRect.anchorMin = new Vector2(0f, 0.12f);
-        descriptionRect.anchorMax = new Vector2(1f, 0.51f);
-        descriptionRect.offsetMin = new Vector2(80f, 0f);
-        descriptionRect.offsetMax = new Vector2(-42f, 0f);
+
+        RectTransform descriptionRect =
+            description.rectTransform;
+
+        descriptionRect.anchorMin =
+            new Vector2(0f, 0.12f);
+
+        descriptionRect.anchorMax =
+            new Vector2(1f, 0.51f);
+
+        descriptionRect.offsetMin =
+            new Vector2(80f, 0f);
+
+        descriptionRect.offsetMax =
+            new Vector2(-42f, 0f);
+
         description.enableAutoSizing = true;
         description.fontSizeMin = 13f;
         description.fontSizeMax = 14f;
@@ -851,6 +1163,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
         return img;
     }
 
+    // =====================================================
+    // QUICK TIP
+    // =====================================================
+
     private void CreateTipCard(Transform parent)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
@@ -867,8 +1183,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
         RectTransform labelRect = label.rectTransform;
         labelRect.anchorMin = new Vector2(0f, 0.7f);
         labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = new Vector2(16f, 0f);
-        labelRect.offsetMax = new Vector2(-16f, -8f);
+
+        labelRect.offsetMin =
+            new Vector2(16f, 0f);
+
+        labelRect.offsetMax =
+            new Vector2(-16f, -8f);
+
         label.text = "QUICK TIP";
         RegisterText(label);
 
@@ -882,17 +1203,11 @@ public sealed class HomeLoadingUI : MonoBehaviour
         text.enableAutoSizing = true;
         text.fontSizeMin = 13f;
         text.fontSizeMax = 14f;
-        RegisterText(text);
-
-        BindTheme(p =>
-        {
-            borderImage.color = p.Border;
-            tipImage.color = p.MutedSurface;
-            SetBorderInset(tipRect, p.BorderThickness);
-            label.color = p.Primary;
-            text.color = p.MainText;
-        });
     }
+
+    // =====================================================
+    // BOTTOM NAVIGATION
+    // =====================================================
 
     private void CreateBottomNavigation(Transform parent)
     {
@@ -993,6 +1308,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
         }
     }
 
+    // =====================================================
+    // PLACEHOLDER OVERLAY
+    // =====================================================
+
     private void BuildPlaceholderOverlay(Transform parent)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
@@ -1029,19 +1348,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
         message.rectTransform.anchorMax = new Vector2(0.92f, 0.62f);
         message.rectTransform.offsetMin = Vector2.zero;
         message.rectTransform.offsetMax = Vector2.zero;
-        message.text = "This area is coming soon. You can still start an AR view.";
+
+        message.text =
+            "This area is coming soon. You can still start an AR view.";
+
         message.enableAutoSizing = true;
         message.fontSizeMin = 14f;
-        RegisterText(message);
-
-        BindTheme(p =>
-        {
-            panelBorderImage.color = p.Border;
-            panelImage.color = p.CardSurface;
-            SetBorderInset(panelSurfaceRect, p.BorderThickness);
-            placeholderTitle.color = p.MainText;
-            message.color = p.MutedText;
-        });
 
         CreateActionButton("Done", panel.transform, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.25f), true, () =>
         {
@@ -1051,16 +1363,76 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     }
 
-    private void SelectAction(HomeDestination destination)
-    {
-        if (destination == HomeDestination.AR)
-        {
-            startAR?.Invoke();
-            return;
-        }
+    // =====================================================
+    // NAVIGATION AND ROLE MANAGEMENT
+    // =====================================================
 
-        ShowPlaceholder(destination == HomeDestination.Scan ? "Scan to Load Cell" : "Browse Cell Library");
+    private void SelectAction(HomeDestination destination)
+{
+    if (destination == HomeDestination.StudentRole ||
+        destination == HomeDestination.TeacherRole)
+    {
+        userMode.Select(
+            destination == HomeDestination.TeacherRole
+                ? UserMode.TeacherAdmin
+                : UserMode.Student);
+
+        ShowHome();
+        return;
     }
+
+    if (!userMode.HasSelectedMode)
+    {
+        ShowHome();
+        return;
+    }
+
+    switch (destination)
+    {
+        case HomeDestination.AR:
+            startAR?.Invoke();
+            break;
+
+        case HomeDestination.Scan:
+            ShowPlaceholder("Scan to Load Cell");
+            break;
+
+        case HomeDestination.Library:
+            ShowPlaceholder("Browse Cell Library");
+            break;
+
+        case HomeDestination.Quiz:
+            ShowPlaceholder("Quiz Mode");
+            break;
+
+        case HomeDestination.Practice:
+            ShowPlaceholder("Practice Mode");
+            break;
+
+        case HomeDestination.ConfigureQuiz:
+            if (userMode.IsTeacher)
+                ShowPlaceholder("Configure Quiz");
+            break;
+
+        case HomeDestination.AssignActivity:
+            if (userMode.IsTeacher)
+                ShowPlaceholder("Assign Activity");
+            break;
+
+        case HomeDestination.StudentProgress:
+            if (userMode.IsTeacher)
+                ShowPlaceholder("Student Progress");
+            break;
+
+        case HomeDestination.ClassroomSettings:
+            if (userMode.IsTeacher && classroomSettingsUI != null)
+            {
+                homeScreen.SetActive(false);
+                classroomSettingsUI.Open();
+            }
+            break;
+    }
+}
 
     private void ShowPlaceholder(string title)
     {
@@ -1069,6 +1441,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         if (placeholderTitle != null)
             placeholderTitle.text = title;
+
         placeholderOverlay.SetActive(true);
     }
 
@@ -1077,11 +1450,30 @@ public sealed class HomeLoadingUI : MonoBehaviour
         activeTab = "Home";
         if (splashScreen != null)
             splashScreen.SetActive(false);
+
         if (placeholderOverlay != null)
             placeholderOverlay.SetActive(false);
+
+        bool selected = userMode.HasSelectedMode;
+
+        if (roleSelectionScreen != null)
+        {
+            roleSelectionScreen.SetActive(!selected);
+        }
+
         if (homeScreen != null)
-            homeScreen.SetActive(true);
-        if (homeScrollView != null)
+        {
+            homeScreen.SetActive(selected);
+        }
+
+        if (!selected)
+            return;
+
+        bool teacher = userMode.IsTeacher;
+        if (teacherSection != null)
+        {
+            teacherSection.SetActive(teacher);
+            if (homeScrollView != null)
             homeScrollView.SetActive(true);
         if (accessibilityScrollView != null)
             accessibilityScrollView.SetActive(false);
@@ -1110,21 +1502,54 @@ public sealed class HomeLoadingUI : MonoBehaviour
             RefreshOptionVisuals(accessibility.CurrentPalette);
         }
     }
+        homeRoleLabel.text =
+            teacher
+                ? "TEACHER / ADMINISTRATOR MODE"
+                : "STUDENT MODE";
+
+        homeHeading.text =
+            teacher
+                ? "Classroom Dashboard"
+                : "Explore Cell Biology";
+
+        homeSubtitle.text =
+            teacher
+                ? "Choose a classroom activity"
+                : "Choose how to get started";
+    }
+
+    // =====================================================
+    // STARTUP LOADING
+    // =====================================================
 
     private IEnumerator PlayStartupLoading()
     {
         for (int i = 0; i < loadingTasks.Length; i++)
         {
-            SetLoadingStatus(loadingTasks[i], Mathf.RoundToInt((float)i / loadingTasks.Length * 100f));
+            SetLoadingStatus(
+                loadingTasks[i],
+                Mathf.RoundToInt(
+                    (float)i / loadingTasks.Length * 100f));
+
             float elapsed = 0f;
             const float duration = 0.5f;
+
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
-                float taskProgress = Mathf.Clamp01(elapsed / duration);
-                float overallProgress = (i + taskProgress) / loadingTasks.Length;
+
+                float taskProgress =
+                    Mathf.Clamp01(elapsed / duration);
+
+                float overallProgress =
+                    (i + taskProgress) / loadingTasks.Length;
+
                 loadingProgress = overallProgress;
-                SetLoadingStatus(loadingTasks[i], Mathf.RoundToInt(overallProgress * 100f));
+
+                SetLoadingStatus(
+                    loadingTasks[i],
+                    Mathf.RoundToInt(overallProgress * 100f));
+
                 yield return null;
             }
         }
@@ -1132,7 +1557,30 @@ public sealed class HomeLoadingUI : MonoBehaviour
         ShowHome();
     }
 
-    private void CreateActionButton(string label, Transform parent, Vector2 anchorMin, Vector2 anchorMax, bool primary, Action onClick)
+    private void SetLoadingStatus(
+        string status,
+        int percentage)
+    {
+        loadingBar.SetProgress(
+            loadingProgress,
+            "<mspace=0.55em>" +
+            status +
+            "  " +
+            percentage +
+            "%</mspace>");
+    }
+
+    // =====================================================
+    // BUTTON HELPERS
+    // =====================================================
+
+    private void CreateActionButton(
+        string label,
+        Transform parent,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        bool primary,
+        Action onClick)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
 
@@ -1143,24 +1591,35 @@ public sealed class HomeLoadingUI : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
 
-        Image image = frame.GetComponent<Image>();
+        Image image =
+            frame.GetComponent<Image>();
+
         image.raycastTarget = true;
 
         GameObject surface = CreateImage("Button Surface", frame.transform, roundedSprite, primary ? palette.Primary : palette.CardSurface);
         RectTransform surfaceRect = surface.GetComponent<RectTransform>();
         Stretch(surfaceRect);
-        Image surfaceImage = surface.GetComponent<Image>();
+        surfaceRect.offsetMin = Vector2.one;
+        surfaceRect.offsetMax = Vector2.one * -1f;
         surface.GetComponent<Image>().raycastTarget = false;
 
-        Button button = frame.AddComponent<Button>();
+        Button button =
+            frame.AddComponent<Button>();
+
         button.transition = Selectable.Transition.None;
         button.targetGraphic = image;
+
         button.onClick.AddListener(() => onClick());
 
         TMP_Text text = CreateText("Button Label", frame.transform, 16, FontStyles.Bold, primary ? palette.AppBackground : palette.MainText, TextAlignmentOptions.Center);
         Stretch(text.rectTransform);
-        text.rectTransform.offsetMin = new Vector2(8f, 4f);
-        text.rectTransform.offsetMax = new Vector2(-8f, -4f);
+
+        text.rectTransform.offsetMin =
+            new Vector2(8f, 4f);
+
+        text.rectTransform.offsetMax =
+            new Vector2(-8f, -4f);
+
         text.text = label;
         RegisterText(text);
 
@@ -1173,65 +1632,127 @@ public sealed class HomeLoadingUI : MonoBehaviour
         });
     }
 
-    private void SetLoadingStatus(string status, int percentage)
+    private Button CreateTextButton(
+        string label,
+        Transform parent,
+        float size,
+        Color color,
+        Action onClick)
     {
-        loadingBar.SetProgress(loadingProgress, "<mspace=0.55em>" + status + "  " + percentage + "%</mspace>");
-    }
+        GameObject buttonObject = new GameObject(
+            label + " Button",
+            typeof(RectTransform),
+            typeof(Image),
+            typeof(Button));
 
-    private Button CreateTextButton(string label, Transform parent, float size, Color color, Action onClick)
-    {
-        GameObject buttonObject = new GameObject(label + " Button", typeof(RectTransform), typeof(Image), typeof(Button));
         buttonObject.transform.SetParent(parent, false);
-        Button button = buttonObject.GetComponent<Button>();
+
+        Button button =
+            buttonObject.GetComponent<Button>();
+
         button.transition = Selectable.Transition.None;
-        Image hitTarget = buttonObject.GetComponent<Image>();
+
+        Image hitTarget =
+            buttonObject.GetComponent<Image>();
+
         hitTarget.color = Color.clear;
         hitTarget.raycastTarget = true;
+
         button.targetGraphic = hitTarget;
+
         button.onClick.AddListener(() => onClick());
 
-        TMP_Text text = CreateText("Label", buttonObject.transform, size, FontStyles.Bold, color, TextAlignmentOptions.Center);
+        TMP_Text text = CreateText(
+            "Label",
+            buttonObject.transform,
+            size,
+            FontStyles.Bold,
+            color,
+            TextAlignmentOptions.Center);
+
         Stretch(text.rectTransform);
+
         text.text = label;
+
         return button;
     }
 
-    private TMP_Text CreateText(string objectName, Transform parent, float size, FontStyles style, Color color, TextAlignmentOptions alignment)
+    // =====================================================
+    // GENERAL UI HELPERS
+    // =====================================================
+
+    private TMP_Text CreateText(
+        string objectName,
+        Transform parent,
+        float size,
+        FontStyles style,
+        Color color,
+        TextAlignmentOptions alignment)
     {
-        GameObject textObject = new GameObject(objectName, typeof(RectTransform), typeof(TextMeshProUGUI));
+        GameObject textObject = new GameObject(
+            objectName,
+            typeof(RectTransform),
+            typeof(TextMeshProUGUI));
+
         textObject.transform.SetParent(parent, false);
-        TMP_Text text = textObject.GetComponent<TMP_Text>();
+
+        TMP_Text text =
+            textObject.GetComponent<TMP_Text>();
+
         text.text = objectName;
         text.font = TMP_Settings.defaultFontAsset;
         text.fontSize = size;
         text.fontStyle = style;
         text.color = color;
         text.alignment = alignment;
-        text.textWrappingMode = TextWrappingModes.Normal;
+
+        text.textWrappingMode =
+            TextWrappingModes.Normal;
+
         text.raycastTarget = false;
+
         return text;
     }
 
-    private GameObject CreateImage(string objectName, Transform parent, Sprite sprite, Color color)
+    private GameObject CreateImage(
+        string objectName,
+        Transform parent,
+        Sprite sprite,
+        Color color)
     {
-        GameObject imageObject = new GameObject(objectName, typeof(RectTransform), typeof(Image));
+        GameObject imageObject = new GameObject(
+            objectName,
+            typeof(RectTransform),
+            typeof(Image));
+
         imageObject.transform.SetParent(parent, false);
-        Image image = imageObject.GetComponent<Image>();
+
+        Image image =
+            imageObject.GetComponent<Image>();
+
         image.sprite = sprite;
         image.color = color;
         image.raycastTarget = false;
+
         if (sprite == roundedSprite)
         {
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = 1f;
         }
+
         return imageObject;
     }
 
-    private RectTransform CreateRect(string objectName, Transform parent)
+    private RectTransform CreateRect(
+        string objectName,
+        Transform parent)
     {
-        GameObject rectObject = new GameObject(objectName, typeof(RectTransform));
+        GameObject rectObject = new GameObject(
+            objectName,
+            typeof(RectTransform));
+
         rectObject.transform.SetParent(parent, false);
+
         return rectObject.GetComponent<RectTransform>();
     }
 
@@ -1286,55 +1807,98 @@ public sealed class HomeLoadingUI : MonoBehaviour
             return;
 
         Rect safe = Screen.safeArea;
-        safeAreaRoot.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
-        safeAreaRoot.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+
+        safeAreaRoot.anchorMin =
+            new Vector2(
+                safe.xMin / Screen.width,
+                safe.yMin / Screen.height);
+
+        safeAreaRoot.anchorMax =
+            new Vector2(
+                safe.xMax / Screen.width,
+                safe.yMax / Screen.height);
+
         safeAreaRoot.offsetMin = Vector2.zero;
         safeAreaRoot.offsetMax = Vector2.zero;
+
         lastSafeArea = safe;
         screenWidth = Screen.width;
         screenHeight = Screen.height;
     }
+
+    // =====================================================
+    // ICON GENERATION
+    // =====================================================
 
     private Sprite CreateIconSprite(string icon)
     {
         const int size = 128;
         const int samplesPerAxis = 4;
         const float stroke = 0.055f;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+
+        Texture2D texture = new Texture2D(
+            size,
+            size,
+            TextureFormat.RGBA32,
+            false);
+
         texture.name = icon + " UI Icon";
         texture.hideFlags = HideFlags.HideAndDontSave;
         texture.filterMode = FilterMode.Bilinear;
         texture.wrapMode = TextureWrapMode.Clamp;
 
         Vector2[][] paths = GetIconPaths(icon);
+
         Color[] pixels = new Color[size * size];
+
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)
             {
                 int coveredSamples = 0;
+
                 for (int sy = 0; sy < samplesPerAxis; sy++)
                 {
                     for (int sx = 0; sx < samplesPerAxis; sx++)
                     {
                         Vector2 point = new Vector2(
-                            (x + (sx + 0.5f) / samplesPerAxis) / size,
-                            (y + (sy + 0.5f) / samplesPerAxis) / size);
-                        if (IsIconPixel(icon, point, paths, stroke))
+                            (x + (sx + 0.5f) / samplesPerAxis)
+                                / size,
+                            (y + (sy + 0.5f) / samplesPerAxis)
+                                / size);
+
+                        if (IsIconPixel(
+                            icon,
+                            point,
+                            paths,
+                            stroke))
+                        {
                             coveredSamples++;
+                        }
                     }
                 }
 
-                float coverage = coveredSamples / (float)(samplesPerAxis * samplesPerAxis);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, coverage);
+                float coverage =
+                    coveredSamples /
+                    (float)(samplesPerAxis * samplesPerAxis);
+
+                pixels[y * size + x] =
+                    new Color(1f, 1f, 1f, coverage);
             }
         }
 
         texture.SetPixels(pixels);
         texture.Apply();
-        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+
+        Sprite sprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            100f);
+
         iconTextures.Add(texture);
         iconSprites.Add(sprite);
+
         return sprite;
     }
 
@@ -1344,10 +1908,30 @@ public sealed class HomeLoadingUI : MonoBehaviour
         {
             return new[]
             {
-                new[] { new Vector2(0.24f, 0.39f), new Vector2(0.24f, 0.24f), new Vector2(0.39f, 0.24f) },
-                new[] { new Vector2(0.61f, 0.24f), new Vector2(0.76f, 0.24f), new Vector2(0.76f, 0.39f) },
-                new[] { new Vector2(0.24f, 0.61f), new Vector2(0.24f, 0.76f), new Vector2(0.39f, 0.76f) },
-                new[] { new Vector2(0.61f, 0.76f), new Vector2(0.76f, 0.76f), new Vector2(0.76f, 0.61f) }
+                new[]
+                {
+                    new Vector2(0.24f, 0.39f),
+                    new Vector2(0.24f, 0.24f),
+                    new Vector2(0.39f, 0.24f)
+                },
+                new[]
+                {
+                    new Vector2(0.61f, 0.24f),
+                    new Vector2(0.76f, 0.24f),
+                    new Vector2(0.76f, 0.39f)
+                },
+                new[]
+                {
+                    new Vector2(0.24f, 0.61f),
+                    new Vector2(0.24f, 0.76f),
+                    new Vector2(0.39f, 0.76f)
+                },
+                new[]
+                {
+                    new Vector2(0.61f, 0.76f),
+                    new Vector2(0.76f, 0.76f),
+                    new Vector2(0.76f, 0.61f)
+                }
             };
         }
 
@@ -1355,13 +1939,45 @@ public sealed class HomeLoadingUI : MonoBehaviour
         {
             return new[]
             {
-                new[] { new Vector2(0.5f, 0.27f), new Vector2(0.25f, 0.32f), new Vector2(0.25f, 0.72f), new Vector2(0.5f, 0.67f) },
-                new[] { new Vector2(0.5f, 0.27f), new Vector2(0.75f, 0.32f), new Vector2(0.75f, 0.72f), new Vector2(0.5f, 0.67f) },
-                new[] { new Vector2(0.5f, 0.29f), new Vector2(0.5f, 0.65f) },
-                new[] { new Vector2(0.32f, 0.43f), new Vector2(0.43f, 0.41f) },
-                new[] { new Vector2(0.57f, 0.41f), new Vector2(0.68f, 0.43f) },
-                new[] { new Vector2(0.32f, 0.54f), new Vector2(0.43f, 0.52f) },
-                new[] { new Vector2(0.57f, 0.52f), new Vector2(0.68f, 0.54f) }
+                new[]
+                {
+                    new Vector2(0.5f, 0.27f),
+                    new Vector2(0.25f, 0.32f),
+                    new Vector2(0.25f, 0.72f),
+                    new Vector2(0.5f, 0.67f)
+                },
+                new[]
+                {
+                    new Vector2(0.5f, 0.27f),
+                    new Vector2(0.75f, 0.32f),
+                    new Vector2(0.75f, 0.72f),
+                    new Vector2(0.5f, 0.67f)
+                },
+                new[]
+                {
+                    new Vector2(0.5f, 0.29f),
+                    new Vector2(0.5f, 0.65f)
+                },
+                new[]
+                {
+                    new Vector2(0.32f, 0.43f),
+                    new Vector2(0.43f, 0.41f)
+                },
+                new[]
+                {
+                    new Vector2(0.57f, 0.41f),
+                    new Vector2(0.68f, 0.43f)
+                },
+                new[]
+                {
+                    new Vector2(0.32f, 0.54f),
+                    new Vector2(0.43f, 0.52f)
+                },
+                new[]
+                {
+                    new Vector2(0.57f, 0.52f),
+                    new Vector2(0.68f, 0.54f)
+                }
             };
         }
 
@@ -1375,69 +1991,140 @@ public sealed class HomeLoadingUI : MonoBehaviour
         };
     }
 
-    private bool IsIconPixel(string icon, Vector2 point, Vector2[][] paths, float stroke)
+    private bool IsIconPixel(
+        string icon,
+        Vector2 point,
+        Vector2[][] paths,
+        float stroke)
     {
         if (icon == "ar")
         {
-            Vector2 center = new Vector2(0.5f, 0.5f);
-            float radius = Vector2.Distance(point, center);
+            Vector2 center =
+                new Vector2(0.5f, 0.5f);
+
+            float radius =
+                Vector2.Distance(point, center);
+
             if (Mathf.Abs(radius - 0.32f) <= stroke * 0.5f)
                 return true;
 
             for (int i = 0; i < paths.Length; i++)
-                if (Vector2.Distance(point, paths[i][0]) <= stroke * 0.75f)
+            {
+                if (Vector2.Distance(point, paths[i][0])
+                    <= stroke * 0.75f)
+                {
                     return true;
+                }
+            }
         }
 
-        for (int pathIndex = 0; pathIndex < paths.Length; pathIndex++)
+        for (int pathIndex = 0;
+             pathIndex < paths.Length;
+             pathIndex++)
         {
             Vector2[] path = paths[pathIndex];
-            for (int pointIndex = 1; pointIndex < path.Length; pointIndex++)
+
+            for (int pointIndex = 1;
+                 pointIndex < path.Length;
+                 pointIndex++)
             {
-                if (DistanceToSegment(point, path[pointIndex - 1], path[pointIndex]) <= stroke * 0.5f)
+                if (DistanceToSegment(
+                    point,
+                    path[pointIndex - 1],
+                    path[pointIndex]) <= stroke * 0.5f)
+                {
                     return true;
+                }
             }
         }
 
         return false;
     }
 
-    private float DistanceToSegment(Vector2 point, Vector2 start, Vector2 end)
+    private float DistanceToSegment(
+        Vector2 point,
+        Vector2 start,
+        Vector2 end)
     {
         Vector2 segment = end - start;
-        float lengthSquared = Vector2.Dot(segment, segment);
-        float along = lengthSquared > 0f ? Mathf.Clamp01(Vector2.Dot(point - start, segment) / lengthSquared) : 0f;
-        return Vector2.Distance(point, start + along * segment);
+
+        float lengthSquared =
+            Vector2.Dot(segment, segment);
+
+        float along =
+            lengthSquared > 0f
+                ? Mathf.Clamp01(
+                    Vector2.Dot(point - start, segment)
+                    / lengthSquared)
+                : 0f;
+
+        return Vector2.Distance(
+            point,
+            start + along * segment);
     }
 
-    private Sprite CreateSolidSprite(int size, int border, bool circle)
+    // =====================================================
+    // SPRITE GENERATION
+    // =====================================================
+
+    private Sprite CreateSolidSprite(
+        int size,
+        int border,
+        bool circle)
     {
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        Texture2D texture = new Texture2D(
+            size,
+            size,
+            TextureFormat.RGBA32,
+            false);
+
         texture.name = "Runtime UI Shape";
         texture.hideFlags = HideFlags.HideAndDontSave;
         texture.filterMode = FilterMode.Bilinear;
         texture.wrapMode = TextureWrapMode.Clamp;
+
         Color[] pixels = new Color[size * size];
-        float radius = circle ? size * 0.5f : size * 0.22f;
-        Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+
+        float radius =
+            circle ? size * 0.5f : size * 0.22f;
+
+        Vector2 center =
+            new Vector2(size * 0.5f, size * 0.5f);
+
         const int samplesPerAxis = 4;
+
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)
             {
                 int coveredSamples = 0;
+
                 for (int sy = 0; sy < samplesPerAxis; sy++)
                 {
                     for (int sx = 0; sx < samplesPerAxis; sx++)
                     {
-                        Vector2 point = new Vector2(x + (sx + 0.5f) / samplesPerAxis, y + (sy + 0.5f) / samplesPerAxis);
-                        if (IsInsideShape(point, center, size, radius, circle))
+                        Vector2 point = new Vector2(
+                            x + (sx + 0.5f) / samplesPerAxis,
+                            y + (sy + 0.5f) / samplesPerAxis);
+
+                        if (IsInsideShape(
+                            point,
+                            center,
+                            size,
+                            radius,
+                            circle))
+                        {
                             coveredSamples++;
+                        }
                     }
                 }
 
-                float coverage = coveredSamples / (float)(samplesPerAxis * samplesPerAxis);
-                pixels[y * size + x] = new Color(1f, 1f, 1f, coverage);
+                float coverage =
+                    coveredSamples /
+                    (float)(samplesPerAxis * samplesPerAxis);
+
+                pixels[y * size + x] =
+                    new Color(1f, 1f, 1f, coverage);
             }
         }
 
@@ -1448,15 +2135,34 @@ public sealed class HomeLoadingUI : MonoBehaviour
         return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, spriteBorder);
     }
 
-    private bool IsInsideShape(Vector2 point, Vector2 center, int size, float radius, bool circle)
+    private bool IsInsideShape(
+        Vector2 point,
+        Vector2 center,
+        int size,
+        float radius,
+        bool circle)
     {
         if (circle)
+        {
             return Vector2.Distance(point, center) <= radius;
+        }
 
-        float dx = Mathf.Max(Mathf.Abs(point.x - center.x) - (size * 0.5f - radius), 0f);
-        float dy = Mathf.Max(Mathf.Abs(point.y - center.y) - (size * 0.5f - radius), 0f);
+        float dx = Mathf.Max(
+            Mathf.Abs(point.x - center.x) -
+            (size * 0.5f - radius),
+            0f);
+
+        float dy = Mathf.Max(
+            Mathf.Abs(point.y - center.y) -
+            (size * 0.5f - radius),
+            0f);
+
         return dx * dx + dy * dy <= radius * radius;
     }
+
+    // =====================================================
+    // RECT TRANSFORM HELPERS
+    // =====================================================
 
     private void Stretch(RectTransform rect)
     {
@@ -1466,7 +2172,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    private void SetAnchors(RectTransform rect, Vector2 min, Vector2 max)
+    private void SetAnchors(
+        RectTransform rect,
+        Vector2 min,
+        Vector2 max)
     {
         rect.anchorMin = min;
         rect.anchorMax = max;
@@ -1474,13 +2183,24 @@ public sealed class HomeLoadingUI : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    private static Color WithAlpha(Color color, float alpha)
+    private static Color WithAlpha(
+        Color color,
+        float alpha)
     {
         color.a = alpha;
+
         return color;
     }
 
-    private sealed class CardPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    // =====================================================
+    // CARD PRESS ANIMATION
+    // =====================================================
+
+    private sealed class CardPressFeedback :
+        MonoBehaviour,
+        IPointerDownHandler,
+        IPointerUpHandler,
+        IPointerExitHandler
     {
         private RectTransform target;
         private Image border;
@@ -1488,7 +2208,11 @@ public sealed class HomeLoadingUI : MonoBehaviour
         private Color pressedBorder;
         private bool isPressed;
 
-        public void Initialize(RectTransform targetTransform, Image borderImage, Color normal, Color pressed)
+        public void Initialize(
+            RectTransform targetTransform,
+            Image borderImage,
+            Color normal,
+            Color pressed)
         {
             target = targetTransform;
             border = borderImage;
@@ -1504,19 +2228,30 @@ public sealed class HomeLoadingUI : MonoBehaviour
                 border.color = isPressed ? pressedBorder : normalBorder;
         }
 
-        public void OnPointerDown(PointerEventData eventData)
+        public void UpdateColors(Color normal, Color pressed)
+        {
+            normalBorder = normal;
+            pressedBorder = pressed;
+            if (border != null)
+                border.color = isPressed ? pressedBorder : normalBorder;
+        }
+
+        public void OnPointerDown(
+            PointerEventData eventData)
         {
             isPressed = true;
             target.localScale = Vector3.one * 0.98f;
             border.color = pressedBorder;
         }
 
-        public void OnPointerUp(PointerEventData eventData)
+        public void OnPointerUp(
+            PointerEventData eventData)
         {
             ResetState();
         }
 
-        public void OnPointerExit(PointerEventData eventData)
+        public void OnPointerExit(
+            PointerEventData eventData)
         {
             ResetState();
         }
@@ -1526,6 +2261,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
             isPressed = false;
             if (target != null)
                 target.localScale = Vector3.one;
+
             if (border != null)
                 border.color = normalBorder;
         }
