@@ -152,7 +152,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         "Loading cell library…",
         "Preparing the explorer…"
     };
-
+    private AppUITheme theme;
     private AccessibilityManager accessibility;
     private Canvas canvas;
     private RectTransform safeAreaRoot;
@@ -192,6 +192,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     public void Initialize(Action onStartAR)
     {
         startAR = onStartAR;
+        theme = AppUITheme.Load();
         accessibility = AccessibilityManager.Instance;
 
         roundedSprite = CreateSolidSprite(64, 14, false);
@@ -237,6 +238,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     {
         if (accessibility != null)
             accessibility.OnSettingsChanged -= ApplyAccessibilitySettings;
+
         if (roundedSprite != null)
             Destroy(roundedSprite);
 
@@ -269,7 +271,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
             if (entry.autoSized)
             {
-                entry.text.fontSizeMin = entry.baseMin * textScale;
+                entry.text.fontSizeMin = entry.scaleMin ? entry.baseMin * textScale : entry.baseMin;
                 entry.text.fontSizeMax = entry.baseMax * textScale;
             }
             entry.text.fontSize = entry.baseSize * textScale;
@@ -422,9 +424,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
     private void BuildRoleSelection()
     {
+        UIThemePalette palette = accessibility.CurrentPalette;
+
         roleSelectionScreen = CreateScreen(
             "Role Selection",
-            theme.AppBackground);
+            palette.AppBackground);
+        Image roleBg = roleSelectionScreen.GetComponent<Image>(); 
+        BindTheme(p => roleBg.color = p.AppBackground);
 
         AddDecorativeCircles(
             roleSelectionScreen.transform);
@@ -448,21 +454,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        TMP_Text brand = CreateText(
-            "BioVisionAR",
-            stack,
-            34,
-            FontStyles.Bold,
-            theme.MainText,
-            TextAlignmentOptions.Center);
-
+        TMP_Text brand = CreateText("BioVisionAR", stack, 34, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Center);
         brand.enableAutoSizing = true;
         brand.fontSizeMin = 24f;
         brand.fontSizeMax = 34f;
-
-        brand.gameObject
-            .AddComponent<LayoutElement>()
-            .preferredHeight = 48f;
+        BindTheme(p => brand.color = p.MainText);
+        RegisterText(brand, scaleMin: false);
+        RegisterLayout(brand.gameObject.AddComponent<LayoutElement>(), 48f, 0f, 0.9f);
 
         TMP_Text subtitle = CreateText(
             "Choose your learning experience",
@@ -471,10 +469,9 @@ public sealed class HomeLoadingUI : MonoBehaviour
             FontStyles.Normal,
             theme.MutedText,
             TextAlignmentOptions.Center);
-
-        subtitle.gameObject
-            .AddComponent<LayoutElement>()
-            .preferredHeight = 52f;
+        BindTheme(p => subtitle.color = p.MutedText);
+        RegisterText(subtitle);
+        RegisterLayout(subtitle.gameObject.AddComponent<LayoutElement>(), 52f, 0f, 0.9f);
 
         CreateActionCard(
             stack,
@@ -526,6 +523,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => eyebrow.color = p.MutedText);
         RegisterText(eyebrow);
         RegisterLayout(eyebrow.gameObject.AddComponent<LayoutElement>(), 20f, 0f, 0.8f);
+        homeRoleLabel = eyebrow;
 
         TMP_Text heading = CreateText("Explore Cell Biology", content, 30, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Left);
         heading.enableAutoSizing = true;
@@ -534,14 +532,48 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => heading.color = p.MainText);
         RegisterText(heading);
         RegisterLayout(heading.gameObject.AddComponent<LayoutElement>(), 42f, 0f, 0.9f);
+        homeHeading = heading;
 
         TMP_Text subtitle = CreateText("Choose how to get started", content, 16, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Left);
         BindTheme(p => subtitle.color = p.MutedText);
         RegisterText(subtitle);
         RegisterLayout(subtitle.gameObject.AddComponent<LayoutElement>(), 24f, 0f, 0.8f);
+        homeSubtitle = subtitle;
+
+        Button switchMode = CreateTextButton("Switch Mode", content, 16, palette.Primary, SwitchUserMode);
+        TMP_Text switchModeLabel = switchMode.GetComponentInChildren<TMP_Text>();
+        if (switchModeLabel != null)
+        {
+            BindTheme(p => switchModeLabel.color = p.Primary);
+            RegisterText(switchModeLabel);
+        }
+        RegisterLayout(switchMode.gameObject.AddComponent<LayoutElement>(), 44f, 0f, 0.7f);
 
         for (int i = 0; i < actions.Length; i++)
             CreateActionCard(content, actions[i]);
+
+        // Shared learning activities
+        foreach (HomeAction action in studentActions)
+            CreateActionCard(content, action);
+
+        // Teacher-exclusive tools
+        teacherSection = CreateRect("Teacher Section", content).gameObject;
+        VerticalLayoutGroup teacherLayout = teacherSection.AddComponent<VerticalLayoutGroup>();
+        teacherLayout.spacing = 14f;
+        teacherLayout.childControlWidth = true;
+        teacherLayout.childControlHeight = true;
+        teacherLayout.childForceExpandWidth = true;
+        teacherLayout.childForceExpandHeight = false;
+
+        TMP_Text teacherHeading = CreateText("TEACHER TOOLS", teacherSection.transform, 14, FontStyles.Bold, palette.Primary, TextAlignmentOptions.Left);
+        BindTheme(p => teacherHeading.color = p.Primary);
+        RegisterText(teacherHeading);
+        RegisterLayout(teacherHeading.gameObject.AddComponent<LayoutElement>(), 28f, 0f, 0.8f);
+
+        foreach (HomeAction action in teacherActions)
+            CreateActionCard(teacherSection.transform, action);
+
+        teacherSection.SetActive(false);
 
         CreateTipCard(content);
         BuildAccessibilityView(homeScreen.transform);
@@ -619,6 +651,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
         return content;
     }
 
+    // =====================================================
+    // ACCESSIBILITY VIEW
+    // =====================================================
+
     private void BuildAccessibilityView(Transform parent)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
@@ -639,8 +675,8 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         TMP_Text heading = CreateText("Display & Visuals", content, 28, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Left);
         heading.enableAutoSizing = true;
-        heading.fontSizeMin = 22f;
-        heading.fontSizeMax = 28f;
+        heading.fontSizeMin = 24f;
+        heading.fontSizeMax = 30f;
         BindTheme(p => heading.color = p.MainText);
         RegisterText(heading);
         RegisterLayout(heading.gameObject.AddComponent<LayoutElement>(), 40f, 0f, 0.9f);
@@ -773,7 +809,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         titleLabel.enableAutoSizing = true;
         titleLabel.fontSizeMin = 13f;
         titleLabel.fontSizeMax = 15f;
-        RegisterText(titleLabel);
+        RegisterText(titleLabel, scaleMin: false);
 
         TMP_Text descLabel = CreateText("Description", frame.transform, 12, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Left);
         RectTransform descRect = descLabel.rectTransform;
@@ -785,7 +821,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         descLabel.enableAutoSizing = true;
         descLabel.fontSizeMin = 11f;
         descLabel.fontSizeMax = 12f;
-        RegisterText(descLabel);
+        RegisterText(descLabel, scaleMin: false);
 
         TMP_Text badge = CreateText("Badge", frame.transform, 12, FontStyles.Bold, palette.Primary, TextAlignmentOptions.Right);
         RectTransform badgeRect = badge.rectTransform;
@@ -852,7 +888,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         sample.fontSizeMin = 12f;
         sample.fontSizeMax = 14f;
         BindTheme(p => sample.color = p.MainText);
-        RegisterText(sample);
+        RegisterText(sample, scaleMin: false);
 
         RectTransform swatchRow = CreateRect("Swatches", frame.transform);
         swatchRow.anchorMin = new Vector2(0f, 0.08f);
@@ -874,6 +910,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private void CreatePreviewSwatch(Transform parent, string label, Func<UIThemePalette, Color> bgSelector, Func<UIThemePalette, Color> textSelector)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
+        Color initialBg = bgSelector(palette);
         GameObject pill = CreateImage(label + " Swatch", parent, roundedSprite, bgSelector(palette));
         Image pillImage = pill.GetComponent<Image>();
         TMP_Text text = CreateText(label, pill.transform, 11, FontStyles.Bold, textSelector(palette), TextAlignmentOptions.Center);
@@ -881,12 +918,14 @@ public sealed class HomeLoadingUI : MonoBehaviour
         text.enableAutoSizing = true;
         text.fontSizeMin = 9f;
         text.fontSizeMax = 11f;
-        RegisterText(text);
+        text.textWrappingMode = TextWrappingModes.NoWrap;
+        RegisterText(text, scaleMin: false);
 
         BindTheme(p =>
         {
-            pillImage.color = bgSelector(p);
-            text.color = textSelector(p);
+            Color bg = bgSelector(p);
+            pillImage.color = bg;
+            text.color = GetContrastingTextColor(bg);
         });
     }
 
@@ -1103,7 +1142,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         title.fontSizeMax = 18f;
         title.textWrappingMode = TextWrappingModes.NoWrap;
         title.overflowMode = TextOverflowModes.Ellipsis;
-        RegisterText(title);
+        RegisterText(title, scaleMin: false);
 
         TMP_Text description = CreateText("Action Description", card.transform, 14, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Left);
         description.text = action.description;
@@ -1127,7 +1166,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         description.fontSizeMin = 13f;
         description.fontSizeMax = 14f;
         description.overflowMode = TextOverflowModes.Ellipsis;
-        RegisterText(description);
+        RegisterText(description, scaleMin: false);
 
         TMP_Text chevron = CreateText("Chevron", card.transform, 22, FontStyles.Normal, palette.Primary, TextAlignmentOptions.Center);
         RectTransform chevronRect = chevron.rectTransform;
@@ -1170,6 +1209,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private void CreateTipCard(Transform parent)
     {
         UIThemePalette palette = accessibility.CurrentPalette;
+
         GameObject frame = CreateImage("Quick Tip Card", parent, roundedSprite, palette.Border);
         Image borderImage = frame.GetComponent<Image>();
         RegisterLayout(frame.AddComponent<LayoutElement>(), 112f, 112f, 0.85f);
@@ -1203,6 +1243,16 @@ public sealed class HomeLoadingUI : MonoBehaviour
         text.enableAutoSizing = true;
         text.fontSizeMin = 13f;
         text.fontSizeMax = 14f;
+
+        RegisterText(text, scaleMin: false);
+        BindTheme(p =>
+        {
+            borderImage.color = p.Border;
+            tipImage.color = p.MutedSurface;
+            SetBorderInset(tipRect, p.BorderThickness);
+            label.color = p.Primary;
+            text.color = p.MainText;
+        });
     }
 
     // =====================================================
@@ -1341,7 +1391,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         placeholderTitle.rectTransform.offsetMax = Vector2.zero;
         placeholderTitle.enableAutoSizing = true;
         placeholderTitle.fontSizeMin = 18f;
-        RegisterText(placeholderTitle);
+        RegisterText(placeholderTitle, scaleMin: false);
 
         TMP_Text message = CreateText("Preview Message", panelBorder.transform, 16, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Center);
         message.rectTransform.anchorMin = new Vector2(0.08f, 0.36f);
@@ -1354,6 +1404,16 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         message.enableAutoSizing = true;
         message.fontSizeMin = 14f;
+        RegisterText(message, scaleMin: false);
+
+        BindTheme(p =>
+        {
+            panelBorderImage.color = p.Border;
+            panelImage.color = p.CardSurface;
+            SetBorderInset(panelSurfaceRect, p.BorderThickness);
+            placeholderTitle.color = p.MainText;
+            message.color = p.MutedText;
+        });
 
         CreateActionButton("Done", panel.transform, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.25f), true, () =>
         {
@@ -1469,14 +1529,31 @@ public sealed class HomeLoadingUI : MonoBehaviour
         if (!selected)
             return;
 
-        bool teacher = userMode.IsTeacher;
-        if (teacherSection != null)
-        {
-            teacherSection.SetActive(teacher);
-            if (homeScrollView != null)
+        if (homeScrollView != null)
             homeScrollView.SetActive(true);
+
         if (accessibilityScrollView != null)
             accessibilityScrollView.SetActive(false);
+
+        bool teacher = userMode.IsTeacher;
+
+        if (teacherSection != null)
+            teacherSection.SetActive(teacher);
+
+        if (homeRoleLabel != null)
+            homeRoleLabel.text = teacher
+                ? "TEACHER / ADMINISTRATOR MODE"
+                : "STUDENT MODE";
+
+        if (homeHeading != null)
+            homeHeading.text = teacher
+                ? "Classroom Dashboard"
+                : "Explore Cell Biology";
+
+        if (homeSubtitle != null)
+            homeSubtitle.text = teacher
+                ? "Choose a classroom activity"
+                : "Choose how to get started";
 
         if (accessibility != null)
             RefreshBottomNavColors(accessibility.CurrentPalette);
@@ -1489,6 +1566,8 @@ public sealed class HomeLoadingUI : MonoBehaviour
             splashScreen.SetActive(false);
         if (placeholderOverlay != null)
             placeholderOverlay.SetActive(false);
+        if (roleSelectionScreen != null)
+            roleSelectionScreen.SetActive(false);
         if (homeScreen != null)
             homeScreen.SetActive(true);
         if (homeScrollView != null)
@@ -1502,22 +1581,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
             RefreshOptionVisuals(accessibility.CurrentPalette);
         }
     }
-        homeRoleLabel.text =
-            teacher
-                ? "TEACHER / ADMINISTRATOR MODE"
-                : "STUDENT MODE";
-
-        homeHeading.text =
-            teacher
-                ? "Classroom Dashboard"
-                : "Explore Cell Biology";
-
-        homeSubtitle.text =
-            teacher
-                ? "Choose a classroom activity"
-                : "Choose how to get started";
-    }
-
+      
     // =====================================================
     // STARTUP LOADING
     // =====================================================
@@ -1599,9 +1663,8 @@ public sealed class HomeLoadingUI : MonoBehaviour
         GameObject surface = CreateImage("Button Surface", frame.transform, roundedSprite, primary ? palette.Primary : palette.CardSurface);
         RectTransform surfaceRect = surface.GetComponent<RectTransform>();
         Stretch(surfaceRect);
-        surfaceRect.offsetMin = Vector2.one;
-        surfaceRect.offsetMax = Vector2.one * -1f;
-        surface.GetComponent<Image>().raycastTarget = false;
+        Image surfaceImage = surface.GetComponent<Image>();
+        surfaceImage.raycastTarget = false;
 
         Button button =
             frame.AddComponent<Button>();
@@ -1799,6 +1862,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
     {
         rect.offsetMin = Vector2.one * thickness;
         rect.offsetMax = Vector2.one * -thickness;
+    }
+
+    private static Color GetContrastingTextColor(Color background)
+    {
+        float luminance = 0.2126f * background.r + 0.7152f * background.g + 0.0722f * background.b;
+        return luminance > 0.52f ? Color.black : Color.white;
     }
 
     private void ApplySafeArea()
@@ -2218,14 +2287,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
             border = borderImage;
             normalBorder = normal;
             pressedBorder = pressed;
-        }
-
-        public void UpdateColors(Color normal, Color pressed)
-        {
-            normalBorder = normal;
-            pressedBorder = pressed;
-            if (border != null)
-                border.color = isPressed ? pressedBorder : normalBorder;
         }
 
         public void UpdateColors(Color normal, Color pressed)

@@ -247,10 +247,10 @@ public sealed class AccessibilityManager : MonoBehaviour
                 // Red-blind safe (Gold / Yellow & Sky-Blue separation)
                 if (isLight)
                 {
-                    p.Primary = ColorFromHex("0052CC");
+                    p.Primary = ColorFromHex("A16207");      
                     p.OnPrimaryText = ColorFromHex("FFFFFF");
-                    p.Accent = ColorFromHex("B45309");
-                    p.Success = ColorFromHex("0284C7");
+                    p.Accent = ColorFromHex("0284C7");        
+                    p.Success = ColorFromHex("0369A1");
                     p.Warning = ColorFromHex("CA8A04");
                 }
                 else if (isHighContrast)
