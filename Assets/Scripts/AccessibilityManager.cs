@@ -244,6 +244,32 @@ public sealed class AccessibilityManager : MonoBehaviour
         switch(cb)
         {
             case ColorblindMode.Protanopia:
+                // Red-blind safe (Gold / Yellow & Sky-Blue separation)
+                if (isLight)
+                {
+                    p.Primary = ColorFromHex("0052CC");
+                    p.OnPrimaryText = ColorFromHex("FFFFFF");
+                    p.Accent = ColorFromHex("B45309");
+                    p.Success = ColorFromHex("0284C7");
+                    p.Warning = ColorFromHex("CA8A04");
+                }
+                else if (isHighContrast)
+                {
+                    p.Primary = ColorFromHex("FFE600");
+                    p.OnPrimaryText = ColorFromHex("000000");
+                    p.Accent = ColorFromHex("56CCF2");
+                    p.Success = ColorFromHex("56CCF2");
+                    p.Warning = ColorFromHex("FFB703");
+                }
+                else
+                {
+                    p.Primary = ColorFromHex("FFD166");
+                    p.OnPrimaryText = ColorFromHex("0B1120");
+                    p.Accent = ColorFromHex("4EA8DE");
+                    p.Success = ColorFromHex("38BDF8");
+                    p.Warning = ColorFromHex("F59E0B");
+                }
+                break;
             case ColorblindMode.Deuteranopia:
                 // Red-Green safe (Blue / Orange / Yelloe seperation)
                 if (isLight)

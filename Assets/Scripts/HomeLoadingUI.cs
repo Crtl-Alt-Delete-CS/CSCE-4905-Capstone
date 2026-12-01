@@ -31,6 +31,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         public float baseMin;
         public float baseMax;
         public bool autoSized;
+        public bool scaleMin;
     }
 
     private sealed class ScaledLayoutEntry
@@ -113,14 +114,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private readonly List<ScaledLayoutEntry> scaledLayouts = new List<ScaledLayoutEntry>();
     private readonly List<SelectableOptionVisual> optionVisuals = new List<SelectableOptionVisual>();
     private readonly Dictionary<string, TMP_Text> navLabels = new Dictionary<string, TMP_Text>();
-
-
+    private readonly Dictionary<string, Image> navIndicators = new Dictionary<string, Image>();
     public void Initialize(Action onStartAR)
     {
         startAR = onStartAR;
-        //theme = AppUITheme.Load();
-        //if (theme == null)
-        //    throw new InvalidOperationException("The AppUITheme asset is missing from Resources.");
         accessibility = AccessibilityManager.Instance;
 
         roundedSprite = CreateSolidSprite(64, 14, false);
@@ -258,15 +255,11 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => title.color = p.MainText);
         RegisterText(title);
         RegisterLayout(title.gameObject.AddComponent<LayoutElement>(), 54f, 0f, 0.8f);
-
-        //title.gameObject.AddComponent<LayoutElement>().preferredHeight = 54f;
         
         TMP_Text subtitle = CreateText("Cell Biology Explorer", stack, 18, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Center);
         BindTheme(p => subtitle.color = p.MutedText);
         RegisterText(subtitle);
         RegisterLayout(subtitle.gameObject.AddComponent<LayoutElement>(), 28f, 0f, 0.8f);
-        
-        //subtitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 28f;
 
         GameObject loadingBarPrefab = Resources.Load<GameObject>("Prefabs/LoadingBar");
         if (loadingBarPrefab == null)
@@ -278,7 +271,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         if (prefabLayout == null)
             prefabLayout = loadingBarObject.AddComponent<LayoutElement>();
         RegisterLayout(prefabLayout, 108f, 0f, 0.5f);
-        //prefabLayout.preferredHeight = 108f;
         loadingBar = loadingBarObject.GetComponent<LoadingBar>();
 
         loadingProgress = 0f;
@@ -289,7 +281,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => skipLabel.color = p.MutedText);
         RegisterText(skipLabel);
         RegisterLayout(skipButton.gameObject.AddComponent<LayoutElement>(), 44f, 0f, 0.6f);
-        //skipButton.gameObject.AddComponent<LayoutElement>().preferredHeight = 44f;
 
         splashScreen.SetActive(true);
     }
@@ -302,15 +293,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => homeBg.color = p.AppBackground);
 
         RectTransform content = CreateScrollPage("Home Scroll View", homeScreen.transform, out homeScrollView);
-        ////
 
         TMP_Text eyebrow = CreateText("WELCOME BACK", content, 12, FontStyles.Bold, palette.MutedText, TextAlignmentOptions.Left);
         eyebrow.characterSpacing = 2f;
         BindTheme(p => eyebrow.color = p.MutedText);
         RegisterText(eyebrow);
         RegisterLayout(eyebrow.gameObject.AddComponent<LayoutElement>(), 20f, 0f, 0.8f);
-        
-        //eyebrow.gameObject.AddComponent<LayoutElement>().preferredHeight = 20f;
 
         TMP_Text heading = CreateText("Explore Cell Biology", content, 30, FontStyles.Bold, palette.MainText, TextAlignmentOptions.Left);
         heading.enableAutoSizing = true;
@@ -319,15 +307,11 @@ public sealed class HomeLoadingUI : MonoBehaviour
         BindTheme(p => heading.color = p.MainText);
         RegisterText(heading);
         RegisterLayout(heading.gameObject.AddComponent<LayoutElement>(), 42f, 0f, 0.9f);
-        
-        //heading.gameObject.AddComponent<LayoutElement>().preferredHeight = 42f;
 
         TMP_Text subtitle = CreateText("Choose how to get started", content, 16, FontStyles.Normal, palette.MutedText, TextAlignmentOptions.Left);
         BindTheme(p => subtitle.color = p.MutedText);
         RegisterText(subtitle);
         RegisterLayout(subtitle.gameObject.AddComponent<LayoutElement>(), 24f, 0f, 0.8f);
-
-        //subtitle.gameObject.AddComponent<LayoutElement>().preferredHeight = 24f;
 
         for (int i = 0; i < actions.Length; i++)
             CreateActionCard(content, actions[i]);
@@ -418,8 +402,8 @@ public sealed class HomeLoadingUI : MonoBehaviour
         // 2. COLORBLIND MODE
         CreateSectionHeader(content, "COLORBLIND MODE");
         CreateListOptionButton(content, "None (Default)", "Standard BioVisionAR palette", () => accessibility.CurrentColorblindMode == ColorblindMode.None, () => accessibility.SetColorblindMode(ColorblindMode.None));
-        CreateListOptionButton(content, "Protanopia", "Red-blind friendly (blue & amber accents)", () => accessibility.CurrentColorblindMode == ColorblindMode.Protanopia, () => accessibility.SetColorblindMode(ColorblindMode.Protanopia));
-        CreateListOptionButton(content, "Deuteranopia", "Green-blind friendly (blue & amber accents)", () => accessibility.CurrentColorblindMode == ColorblindMode.Deuteranopia, () => accessibility.SetColorblindMode(ColorblindMode.Deuteranopia));
+        CreateListOptionButton(content, "Protanopia", "Red-blind friendly (gold & sky-blue accents)", () => accessibility.CurrentColorblindMode == ColorblindMode.Protanopia, () => accessibility.SetColorblindMode(ColorblindMode.Protanopia));
+        CreateListOptionButton(content, "Deuteranopia", "Green-blind friendly (blue & orange accents)", () => accessibility.CurrentColorblindMode == ColorblindMode.Deuteranopia, () => accessibility.SetColorblindMode(ColorblindMode.Deuteranopia));
         CreateListOptionButton(content, "Tritanopia", "Blue-yellow blind friendly (crimson & cyan)", () => accessibility.CurrentColorblindMode == ColorblindMode.Tritanopia, () => accessibility.SetColorblindMode(ColorblindMode.Tritanopia));
         CreateListOptionButton(content, "Achromatopsia", "High-contrast grayscale without color reliance", () => accessibility.CurrentColorblindMode == ColorblindMode.Achromatopsia, () => accessibility.SetColorblindMode(ColorblindMode.Achromatopsia));
 
@@ -551,9 +535,14 @@ public sealed class HomeLoadingUI : MonoBehaviour
         badgeRect.anchorMax = new Vector2(1f, 0.8f);
         badgeRect.pivot = new Vector2(1f, 0.5f);
         badgeRect.anchoredPosition = new Vector2(-14f, 0f);
-        badgeRect.sizeDelta = new Vector2(58f, 0f);
+        badgeRect.sizeDelta = new Vector2(92f, 0f);          
         badge.text = "";
-        RegisterText(badge);
+        badge.textWrappingMode = TextWrappingModes.NoWrap;     
+        badge.overflowMode = TextOverflowModes.Overflow;       
+        badge.enableAutoSizing = true;                         
+        badge.fontSizeMin = 10f;
+        badge.fontSizeMax = 13f;
+        RegisterText(badge, scaleMin: false);
 
         optionVisuals.Add(new SelectableOptionVisual
         {
@@ -774,9 +763,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         LayoutElement layout = card.AddComponent<LayoutElement>();
         RegisterLayout(layout, CardHeight, CardHeight, 0.75f);
 
-        //layout.preferredHeight = CardHeight;
-        //layout.minHeight = CardHeight;
-
         Image cardImage = card.GetComponent<Image>();
         cardImage.raycastTarget = true;
 
@@ -785,10 +771,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         Stretch(cardSurfaceRect);
         Image cardSurfaceImage = cardSurface.GetComponent<Image>();
         cardSurfaceImage.raycastTarget = false;
-
-        //cardSurfaceRect.offsetMin = Vector2.one;
-        //cardSurfaceRect.offsetMax = Vector2.one * -1f;
-        //cardSurface.GetComponent<Image>().raycastTarget = false;
 
         Button button = card.AddComponent<Button>();
         button.transition = Selectable.Transition.None;
@@ -875,8 +857,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
         GameObject frame = CreateImage("Quick Tip Card", parent, roundedSprite, palette.Border);
         Image borderImage = frame.GetComponent<Image>();
         RegisterLayout(frame.AddComponent<LayoutElement>(), 112f, 112f, 0.85f);
-        //GameObject tip = CreateImage("Quick Tip Card", parent, roundedSprite, theme.MutedSurface);
-        //tip.AddComponent<LayoutElement>().preferredHeight = 112f;
 
         GameObject tip = CreateImage("Quick Tip Surface", frame.transform, roundedSprite, palette.MutedSurface);
         RectTransform tipRect = tip.GetComponent<RectTransform>();
@@ -920,10 +900,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
         GameObject nav = CreateImage("Bottom Navigation", parent, null, palette.CardSurface);
         Image navImage = nav.GetComponent<Image>();
+        navImage.raycastTarget = true;
+
         RectTransform navRect = nav.GetComponent<RectTransform>();
         navRect.anchorMin = Vector2.zero;
         navRect.anchorMax = new Vector2(1f, 0f);
         navRect.pivot = new Vector2(0.5f, 0f);
+        navRect.anchoredPosition = Vector2.zero;
         navRect.sizeDelta = new Vector2(0f, NavigationHeight);
 
         GameObject topDivider = CreateImage("Nav Top Border", nav.transform, null, palette.Border);
@@ -932,6 +915,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         dividerRect.anchorMin = new Vector2(0f, 1f);
         dividerRect.anchorMax = new Vector2(1f, 1f);
         dividerRect.pivot = new Vector2(0.5f, 1f);
+        dividerRect.anchoredPosition = Vector2.zero;
         dividerRect.sizeDelta = new Vector2(0f, 1f);
 
         BindTheme(p =>
@@ -941,24 +925,16 @@ public sealed class HomeLoadingUI : MonoBehaviour
             dividerRect.sizeDelta = new Vector2(0f, p.BorderThickness);
         });
 
-        RectTransform itemsRow = CreateRect("Nav Items", nav.transform);
-        Stretch(itemsRow);
-
-        HorizontalLayoutGroup layout = itemsRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(14, 14, 8, 8);
-        layout.spacing = 6f;
-        layout.childAlignment = TextAnchor.MiddleCenter;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = true;
-        layout.childForceExpandHeight = true;
-
         string[] labels = { "Home", "Scan", "Library", "Accessibility" };
+        //new
+        float[] slotMinX = { 0.02f, 0.22f, 0.41f, 0.64f };
+        float[] slotMaxX = { 0.22f, 0.41f, 0.64f, 0.98f };
+
         for (int i = 0; i < labels.Length; i++)
         {
             string label = labels[i];
             Color color = i == 0 ? palette.Primary : palette.MutedText;
-            Button item = CreateTextButton(label, nav.transform, 17, color, () =>
+            Button item = CreateTextButton(label, nav.transform, 16, color, () =>
             {
                 if (label == "Home")
                     ShowHome();
@@ -969,20 +945,33 @@ public sealed class HomeLoadingUI : MonoBehaviour
                 else
                     ShowAccessibility();
             });
-            LayoutElement itemLayout = item.gameObject.AddComponent<LayoutElement>();
-            itemLayout.minWidth = 52f;
-            itemLayout.minHeight = 52f;
+
+            RectTransform itemRect = item.GetComponent<RectTransform>();
+            SetAnchors(itemRect, new Vector2(slotMinX[i], 0.06f), new Vector2(slotMaxX[i], 0.94f));
 
             TMP_Text text = item.GetComponentInChildren<TMP_Text>();
             if (text != null)
             {
                 text.text = label;
                 text.enableAutoSizing = true;
-                text.fontSizeMin = 12f;
-                text.fontSizeMax = 17f;
+                text.fontSizeMin = 10f;
+                text.fontSizeMax = 16f;
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                text.overflowMode = TextOverflowModes.Ellipsis;
+                text.rectTransform.offsetMin = new Vector2(4f, 8f);
+                text.rectTransform.offsetMax = new Vector2(-4f, -4f);
                 navLabels[label] = text;
-                RegisterText(text);
+                RegisterText(text, scaleMin: false);
             }
+
+            GameObject indicatorObj = CreateImage("Active Indicator", item.transform, null, palette.Primary);
+            RectTransform indicatorRect = indicatorObj.GetComponent<RectTransform>();
+            indicatorRect.anchorMin = new Vector2(0.18f, 0.04f);
+            indicatorRect.anchorMax = new Vector2(0.82f, 0.04f);
+            indicatorRect.pivot = new Vector2(0.5f, 0f);
+            indicatorRect.anchoredPosition = Vector2.zero;
+            indicatorRect.sizeDelta = new Vector2(0f, 3f);
+            navIndicators[label] = indicatorObj.GetComponent<Image>();
         }
     }
 
@@ -995,6 +984,12 @@ public sealed class HomeLoadingUI : MonoBehaviour
 
             bool isActive = pair.Key == activeTab;
             pair.Value.color = isActive ? palette.Primary : palette.MutedText;
+            
+            if (navIndicators.TryGetValue(pair.Key, out Image indicator) && indicator != null)
+            {
+                indicator.color = palette.Primary;
+                indicator.enabled = isActive;
+            }
         }
     }
 
@@ -1245,7 +1240,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
         themeUpdaters.Add(updater);
     }
 
-    private void RegisterText(TMP_Text text)
+    private void RegisterText(TMP_Text text, bool scaleMin = true)
     {
         if (text == null)
             return;
@@ -1256,7 +1251,8 @@ public sealed class HomeLoadingUI : MonoBehaviour
             baseSize = text.fontSize,
             baseMin = text.fontSizeMin,
             baseMax = text.fontSizeMax,
-            autoSized = text.enableAutoSizing
+            autoSized = text.enableAutoSizing,
+            scaleMin = scaleMin,
         });
     }
 
