@@ -70,6 +70,13 @@ public sealed class HomeLoadingUI : MonoBehaviour
     {
         new HomeAction
         {
+            title = "Start AR View",
+            description = "Place a cell model in your space right now",
+            icon = "ar",
+            destination = HomeDestination.AR
+        },
+        new HomeAction
+        {
             title = "Scan to Load Cell",
             description = "Point your camera at a printed cell image or QR code",
             icon = "scan",
@@ -81,13 +88,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
             description = "Pick a cell type from our full collection",
             icon = "library",
             destination = HomeDestination.Library
-        },
-        new HomeAction
-        {
-            title = "Start AR View",
-            description = "Place a cell model in your space right now",
-            icon = "ar",
-            destination = HomeDestination.AR
         }
     };
 
@@ -172,6 +172,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private LoadingBar loadingBar;
     private float loadingProgress;
     private Action startAR;
+    private Action startQR;
 
     private Rect lastSafeArea;
     private int screenWidth;
@@ -189,9 +190,10 @@ public sealed class HomeLoadingUI : MonoBehaviour
     private readonly List<SelectableOptionVisual> optionVisuals = new List<SelectableOptionVisual>();
     private readonly Dictionary<string, TMP_Text> navLabels = new Dictionary<string, TMP_Text>();
     private readonly Dictionary<string, Image> navIndicators = new Dictionary<string, Image>();
-    public void Initialize(Action onStartAR)
+    public void Initialize(Action onStartAR, Action onStartQR = null)
     {
         startAR = onStartAR;
+        startQR = onStartQR;
         theme = AppUITheme.Load();
         accessibility = AccessibilityManager.Instance;
 
@@ -1290,10 +1292,9 @@ public sealed class HomeLoadingUI : MonoBehaviour
             dividerRect.sizeDelta = new Vector2(0f, p.BorderThickness);
         });
 
-        string[] labels = { "Home", "Scan", "Library", "Accessibility" };
-        //new
-        float[] slotMinX = { 0.02f, 0.22f, 0.41f, 0.64f };
-        float[] slotMaxX = { 0.22f, 0.41f, 0.64f, 0.98f };
+        string[] labels = { "Home", "Library", "Accessibility" };
+        float[] slotMinX = { 0.02f, 0.28f, 0.58f };
+        float[] slotMaxX = { 0.28f, 0.58f, 0.98f };
 
         for (int i = 0; i < labels.Length; i++)
         {
@@ -1303,8 +1304,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
             {
                 if (label == "Home")
                     ShowHome();
-                else if (label == "Scan")
-                    ShowPlaceholder("Scan to Load Cell");
                 else if (label == "Library")
                     ShowPlaceholder("Browse Cell Library");
                 else
@@ -1454,7 +1453,7 @@ public sealed class HomeLoadingUI : MonoBehaviour
             break;
 
         case HomeDestination.Scan:
-            ShowPlaceholder("Scan to Load Cell");
+            startQR?.Invoke();
             break;
 
         case HomeDestination.Library:
