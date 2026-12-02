@@ -187,7 +187,7 @@ public class CellPrefabSwitcher : MonoBehaviour
         }
 
         target.transform.localScale = Vector3.one * spawnScale;
-        target.transform.localRotation = Quaternion.identity;
+        target.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
         target.transform.localPosition = new Vector3(0f, spawnScale * verticalOffsetFactor, 0f);
     }
 
