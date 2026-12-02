@@ -4451,6 +4451,7 @@ GameObject:
   - component: {fileID: 4593410660260524}
   - component: {fileID: 33494255247148792}
   - component: {fileID: 23580653349054932}
+  - component: {fileID: 2487025881674818}
   m_Layer: 0
   m_Name: GolgiApparatus_type01
   m_TagString: Untagged
@@ -4530,6 +4531,29 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2487025881674818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192616008415678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a07957c9f93775845a1d82728a668f72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OrganelleData
+  organelleName: Golgi Apparatus
+  pages:
+  - (pronounced GOHL-jee ap-uh-RAT-us) Just like a city needs a post office to sort, package, and mail out items, a cell needs a way to ship important materials. That job belongs to the Golgi apparatus and its tiny delivery trucks, the Golgi vesicles!
+  - What Do They Do? When the cell's factory (the ER) finishes building proteins and fats, it sends them over to the Golgi. The Golgi inspects these materials, makes a few final changes, and packs them into tiny protective bubbles called vesicles (the "bubble Golgi"). These bubbles then zip away like delivery trucks, safely carrying the packages to other parts of the cell or even right out the front door!
+  - 'The purpose of its structure: The main Golgi apparatus looks like a stack of squished pancakes or folded ribbons. This stacked shape is important because it acts like an assembly line, passing materials through different layers to prepare them step-by-step. The "bubble Golgi" (vesicles) are the little round spheres you see floating nearby, pinching right off the edges of the pancakes to carry the finished packages away.'
+  - 'Fun Fact: The Golgi apparatus is the only organelle in the entire cell that is named after a real person! It was discovered by an Italian scientist named Camillo Golgi way back in 1898.'
+  pageAudioClips:
+  - {fileID: 8300000, guid: cf666e1d186befa4d8e72b5ad91ac0cf, type: 3}
+  - {fileID: 8300000, guid: 9077be865cd671140ac229d8e907c3d4, type: 3}
+  - {fileID: 8300000, guid: 4a0b1803358287f41997eb725949658f, type: 3}
+  - {fileID: 8300000, guid: 5790ac3c5b4f8a94b90c30dce623fa87, type: 3}
 --- !u!1 &1195088550683810
 GameObject:
   m_ObjectHideFlags: 0
