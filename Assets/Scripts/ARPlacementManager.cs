@@ -183,7 +183,7 @@ public class ARPlacementManager : MonoBehaviour
 
         BuildARControls(canvas.transform);
         homeUI = gameObject.AddComponent<HomeLoadingUI>();
-        homeUI.Initialize(EnterAR);
+        homeUI.Initialize(EnterAR, EnterQRMode);
     }
 
     // =====================================================
@@ -249,10 +249,26 @@ public class ARPlacementManager : MonoBehaviour
 
     private void EnterAR()
     {
+        EnterAR(startMode);
+    }
+
+    private void EnterQRMode()
+    {
+        EnterAR(ARMode.ImageTracking);
+    }
+
+    private void EnterAR(ARMode targetMode)
+    {
+        mode = targetMode;
+        currentARStatus = null;
+
         if (homeUI != null)
             homeUI.SetVisible(false);
 
         SetARExperienceActive(true);
+
+        if (arExperienceActive)
+            UpdateARStatus();
     }
 
     private void ReturnHome()
