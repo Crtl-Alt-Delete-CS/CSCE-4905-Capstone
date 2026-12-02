@@ -81,13 +81,6 @@ public sealed class HomeLoadingUI : MonoBehaviour
             description = "Point your camera at a printed cell image or QR code",
             icon = "scan",
             destination = HomeDestination.Scan
-        },
-        new HomeAction
-        {
-            title = "Browse Cell Library",
-            description = "Pick a cell type from our full collection",
-            icon = "library",
-            destination = HomeDestination.Library
         }
     };
 
