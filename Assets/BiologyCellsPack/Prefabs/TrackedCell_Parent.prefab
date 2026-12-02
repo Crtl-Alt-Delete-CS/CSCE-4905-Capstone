@@ -27,8 +27,8 @@ Transform:
   m_GameObject: {fileID: 2765825772377283199}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.81276, y: -0, z: 1.79681}
-  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5472271371468087453}
@@ -66,6 +66,11 @@ MonoBehaviour:
   bacterialCell: {fileID: 5539990492505571696}
   fungalCell: {fileID: 3023143704978176699}
   plantCell: {fileID: 4276493475378273623}
+  markerSizeMultiplier: 2
+  fallbackSpawnScale: 0.13
+  minSpawnScale: 0.08
+  maxSpawnScale: 0.2
+  verticalOffsetFactor: 0.42
 --- !u!1001 &3022513736906111319
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -147,7 +152,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1205969349561346, guid: fb59502e77ab27b46a6b6572969726fd, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4384093477673366, guid: fb59502e77ab27b46a6b6572969726fd, type: 3}
       propertyPath: m_LocalPosition.x

@@ -17,10 +17,21 @@ public class CellPrefabSwitcher : MonoBehaviour
     [SerializeField] private GameObject fungalCell;
     [SerializeField] private GameObject plantCell;
 
+    [Header("QR Spawn Sizing")]
+    [Tooltip("Spawned cell scale as a multiple of the tracked QR image's physical width in meters.")]
+    [SerializeField] private float markerSizeMultiplier = 2.0f;
+    [SerializeField] private float fallbackSpawnScale = 0.13f;
+    [SerializeField] private float minSpawnScale = 0.08f;
+    [SerializeField] private float maxSpawnScale = 0.20f;
+    [Tooltip("Vertical lift above the QR plane as a fraction of the spawned cell scale.")]
+    [SerializeField] private float verticalOffsetFactor = 0.42f;
+
     private ARTrackedImage trackedImage;
     private GameObject activeCell;
     private bool warnedUnmapped;
     private bool diagLogged;
+    private bool hasBeenTracked;
+    private bool isClaimedActive;
 
     private static bool warnedAboutAssets;
     private ARCellInteraction cellInteraction;
@@ -67,10 +78,42 @@ public class CellPrefabSwitcher : MonoBehaviour
 
     private void OnEnable()
     {
+        if (cellInteraction == null)
+            cellInteraction = FindFirstObjectByType<ARCellInteraction>();
+
+        if (cellInteraction != null)
+        {
+            cellInteraction.OnActiveCellChanged -= HandleActiveCellChanged;
+            cellInteraction.OnActiveCellChanged += HandleActiveCellChanged;
+        }
+
         // Also runs again when the ARTrackedImageManager is re-enabled (mode switch).
         activeCell = null;
+        hasBeenTracked = false;
+        isClaimedActive = false;
         HideAll();
         Refresh();
+    }
+
+    private void OnDisable()
+    {
+        if (cellInteraction != null)
+            cellInteraction.OnActiveCellChanged -= HandleActiveCellChanged;
+
+        hasBeenTracked = false;
+        isClaimedActive = false;
+        HideAll();
+    }
+
+    private void HandleActiveCellChanged(GameObject newActiveCell)
+    {
+        if (newActiveCell == activeCell)
+            return;
+
+        isClaimedActive = false;
+        hasBeenTracked = false;
+        if (activeCell != null && activeCell.activeSelf)
+            activeCell.SetActive(false);
     }
 
     private void Update()
@@ -79,19 +122,73 @@ public class CellPrefabSwitcher : MonoBehaviour
         if (activeCell == null)
             Refresh();
 
-        if (activeCell != null)
+        if (activeCell == null)
+            return;
+
+        TrackingState state = trackedImage.trackingState;
+        if (state == TrackingState.Tracking)
         {
-            bool tracked = trackedImage.trackingState == TrackingState.Tracking;
-            if (activeCell.activeSelf != tracked)
-                activeCell.SetActive(tracked);
+            if (!hasBeenTracked)
+            {
+                ApplySpawnTransform(activeCell);
+                hasBeenTracked = true;
+            }
+
+            if (!activeCell.activeSelf)
+                activeCell.SetActive(true);
+
+            if (!isClaimedActive)
+            {
+                isClaimedActive = true;
+                if (cellInteraction != null && cellInteraction.CurrentCell != activeCell)
+                    cellInteraction.SetSpawnedObject(activeCell);
+            }
 
             // Log once, a moment after the cell is shown, what every child looks like.
-            if (tracked && !diagLogged)
+            if (!diagLogged)
             {
                 diagLogged = true;
                 LogDiagnostics();
             }
         }
+        else if (state == TrackingState.Limited)
+        {
+            // Keep the active cell visible via SLAM when stepping back or tilting away from the small QR code.
+            bool shouldShow = hasBeenTracked && isClaimedActive;
+            if (activeCell.activeSelf != shouldShow)
+                activeCell.SetActive(shouldShow);
+        }
+        else
+        {
+            hasBeenTracked = false;
+            if (activeCell.activeSelf)
+                activeCell.SetActive(false);
+
+            if (isClaimedActive)
+            {
+                isClaimedActive = false;
+                if (cellInteraction != null && cellInteraction.CurrentCell == activeCell)
+                    cellInteraction.ClearSpawned();
+            }
+        }
+    }
+
+    private void ApplySpawnTransform(GameObject target)
+    {
+        float spawnScale = fallbackSpawnScale;
+        if (trackedImage != null &&
+            trackedImage.referenceImage.specifySize &&
+            trackedImage.referenceImage.width > 0.001f)
+        {
+            spawnScale = Mathf.Clamp(
+                trackedImage.referenceImage.width * markerSizeMultiplier,
+                minSpawnScale,
+                maxSpawnScale);
+        }
+
+        target.transform.localScale = Vector3.one * spawnScale;
+        target.transform.localRotation = Quaternion.identity;
+        target.transform.localPosition = new Vector3(0f, spawnScale * verticalOffsetFactor, 0f);
     }
 
     private void LogDiagnostics()
@@ -117,6 +214,8 @@ public class CellPrefabSwitcher : MonoBehaviour
     public void UpdateVisibleCell()
     {
         activeCell = null;
+        hasBeenTracked = false;
+        isClaimedActive = false;
         HideAll();
         Refresh();
     }
@@ -136,15 +235,11 @@ public class CellPrefabSwitcher : MonoBehaviour
 
         if (activeCell != null)
         {
-            Debug.Log($"CellPrefabSwitcher: image '{imageName}'... showing '{activeCell.name}'", this);
+            Debug.Log($"CellPrefabSwitcher: image '{imageName}' mapped to '{activeCell.name}'", this);
 
             // Generate colliders for the organelles
             if (activeCell.GetComponent<CellOrganelleSetup>() == null)
                 activeCell.AddComponent<CellOrganelleSetup>();
-
-            // Pass the cell to the interaction manager to enable tapping/zooming
-            if (cellInteraction != null)
-                cellInteraction.SetSpawnedObject(activeCell);
         }
 
         if (activeCell == null && !warnedUnmapped)

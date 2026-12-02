@@ -22,6 +22,13 @@ public class ARCellInteraction : MonoBehaviour
     [SerializeField] private float minScale = 0.03f;
     [SerializeField] private float maxScale = 0.5f;
 
+    [Header("QR Scale Boundaries")]
+    [SerializeField] private float qrMinScale = 0.04f;
+    [SerializeField] private float qrMaxScale = 0.6f;
+
+    private float ActiveMinScale => isTrackedImage ? qrMinScale : minScale;
+    private float ActiveMaxScale => isTrackedImage ? qrMaxScale : maxScale;
+
     [Header("Elevation Offset")]
     [SerializeField] private float verticalOffset = 0.0f;
 
@@ -355,8 +362,8 @@ public class ARCellInteraction : MonoBehaviour
             float clampedScale =
                 Mathf.Clamp(
                     targetScale.x,
-                    minScale,
-                    maxScale);
+                    ActiveMinScale,
+                    ActiveMaxScale);
 
             spawnedObject.transform.localScale =
                 Vector3.one * clampedScale;
@@ -491,14 +498,15 @@ public class ARCellInteraction : MonoBehaviour
             if (scroll != 0 &&
                 spawnedObject != null)
             {
+                float scrollStep = isTrackedImage ? 0.001f : 0.005f;
                 float newScale =
                     Mathf.Clamp(
                         spawnedObject
                             .transform
                             .localScale.x +
-                        (scroll * 0.005f),
-                        minScale,
-                        maxScale);
+                        (scroll * scrollStep),
+                        ActiveMinScale,
+                        ActiveMaxScale);
 
                 spawnedObject.transform.localScale =
                     Vector3.one * newScale;
