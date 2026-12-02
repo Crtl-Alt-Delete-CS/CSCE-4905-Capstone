@@ -1,5 +1,7 @@
-    using UnityEngine;
+using Unity.Collections;
+using UnityEngine;
 using UnityEngine.XR.ARFoundation;
+using UnityEngine.XR.ARSubsystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -22,10 +24,14 @@ public class ARPlacementManager : MonoBehaviour
     [SerializeField] private ARPlaneManager planeManager;
     [SerializeField] private ARSession arSession;
     [SerializeField] private ARCameraManager arCameraManager;
+    [Header("QR Image Tracking")]
+    [SerializeField] private bool preferHighResCameraForTracking = true;
+
     private HomeLoadingUI homeUI;
 
     private GameObject arControls;
     [SerializeField] private GameObject cellControlsPanel;
+    private bool cameraConfigApplied;
 
     private CellCrossSectionController crossSectionController;
     private GameObject crossSectionControl;
@@ -87,11 +93,21 @@ public class ARPlacementManager : MonoBehaviour
 
         mode = startMode;
 
+#if !UNITY_EDITOR
+        if (arCameraManager != null)
+            arCameraManager.frameReceived += HandleCameraFrameReceived;
+#endif
+
         SetARExperienceActive(false);
     }
 
     private void OnDestroy()
     {
+#if !UNITY_EDITOR
+        if (arCameraManager != null)
+            arCameraManager.frameReceived -= HandleCameraFrameReceived;
+#endif
+
         if (crossSectionController != null)
             crossSectionController.OnSliceAmountChanged -= HandleCrossSectionChanged;
 
@@ -367,11 +383,20 @@ public class ARPlacementManager : MonoBehaviour
     {
         arExperienceActive = active;
 
+        if (!active)
+            cameraConfigApplied = false;
+
         if (arSession != null)
             arSession.enabled = active;
 
         if (arCameraManager != null)
+        {
             arCameraManager.enabled = active;
+#if !UNITY_EDITOR
+            if (active && !IsSimulationCamera())
+                arCameraManager.autoFocusRequested = true;
+#endif
+        }
 
         ApplyMode();
 
@@ -380,6 +405,87 @@ public class ARPlacementManager : MonoBehaviour
 
         if (!active && cellControlsPanel != null)
             cellControlsPanel.SetActive(false);
+    }
+
+    // =====================================================
+    // CAMERA OPTIMIZATION
+    // =====================================================
+
+    private bool IsSimulationCamera()
+    {
+        return arCameraManager != null &&
+               arCameraManager.descriptor != null &&
+               arCameraManager.descriptor.id.IndexOf(
+                   "Simulation",
+                   System.StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private void HandleCameraFrameReceived(ARCameraFrameEventArgs _)
+    {
+        if (!arExperienceActive || !preferHighResCameraForTracking || cameraConfigApplied)
+            return;
+
+        ApplyOptimalCameraConfiguration();
+    }
+
+    private void ApplyOptimalCameraConfiguration()
+    {
+        if (arCameraManager == null || arCameraManager.subsystem == null || !arCameraManager.subsystem.running)
+            return;
+
+        if (IsSimulationCamera())
+        {
+            cameraConfigApplied = true;
+            return;
+        }
+
+        cameraConfigApplied = true;
+        arCameraManager.autoFocusRequested = true;
+
+        try
+        {
+            using (NativeArray<XRCameraConfiguration> configs = arCameraManager.GetConfigurations(Allocator.Temp))
+            {
+                if (!configs.IsCreated || configs.Length == 0)
+                    return;
+
+                XRCameraConfiguration best = default;
+                bool found = false;
+                int bestTier = -1;
+                long bestPixels = -1;
+                int bestFps = -1;
+
+                for (int i = 0; i < configs.Length; i++)
+                {
+                    XRCameraConfiguration cfg = configs[i];
+                    int fps = cfg.framerate ?? 30;
+                    bool smoothFps = fps >= 30;
+                    bool within1080p = cfg.width <= 1920 && cfg.height <= 1920;
+
+                    int tier = (smoothFps && within1080p) ? 2 : (smoothFps ? 1 : 0);
+                    long pixels = (long)cfg.width * cfg.height;
+
+                    if (!found ||
+                        tier > bestTier ||
+                        (tier == bestTier && pixels > bestPixels) ||
+                        (tier == bestTier && pixels == bestPixels && fps > bestFps))
+                    {
+                        best = cfg;
+                        bestTier = tier;
+                        bestPixels = pixels;
+                        bestFps = fps;
+                        found = true;
+                    }
+                }
+
+                if (found && arCameraManager.currentConfiguration != best)
+                    arCameraManager.currentConfiguration = best;
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning($"ARPlacementManager: could not select high-resolution camera config: {ex.Message}", this);
+        }
     }
 
     // =====================================================
@@ -400,9 +506,19 @@ public class ARPlacementManager : MonoBehaviour
             {
                 case ARSessionState.SessionTracking:
 
-                    status = mode == ARMode.ImageTracking
-                        ? "Point the camera at a cell QR code."
-                        : "Move phone slowly to scan a surface.";
+                    if (mode == ARMode.ImageTracking)
+                    {
+                        bool hasTrackedCell = cellInteraction != null &&
+                            cellInteraction.isTrackedImage &&
+                            cellInteraction.CurrentCell != null;
+                        status = hasTrackedCell
+                            ? "Tap organelles, pinch to zoom, or twist to rotate."
+                            : "Point the camera at a cell QR code.";
+                    }
+                    else
+                    {
+                        status = "Move phone slowly to scan a surface.";
+                    }
 
                     break;
 

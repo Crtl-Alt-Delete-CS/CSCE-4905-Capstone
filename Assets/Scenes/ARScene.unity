@@ -4111,6 +4111,7 @@ MonoBehaviour:
   planeManager: {fileID: 0}
   arSession: {fileID: 0}
   arCameraManager: {fileID: 0}
+  preferHighResCameraForTracking: 1
   cellControlsPanel: {fileID: 0}
 --- !u!114 &2100060287
 MonoBehaviour:

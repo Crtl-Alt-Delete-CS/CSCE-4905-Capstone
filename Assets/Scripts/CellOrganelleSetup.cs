@@ -14,7 +14,7 @@ using static UnityEngine.EventSystems.EventTrigger;
 public class CellOrganelleSetup : MonoBehaviour
 {
     [Tooltip("Use MeshColliders (accurate, but every mesh needs Read/Write enabled in builds). Otherwise fitted BoxColliders are used.")]
-    [SerializeField] private bool useMeshColliders = false;
+    [SerializeField] private bool useMeshColliders = true;
 
     // Containers / backdrops that should never be selectable (and must not block taps on what is inside them).
     private static readonly string[] NonSelectable =
@@ -90,12 +90,13 @@ public class CellOrganelleSetup : MonoBehaviour
     {
         foreach (Transform group in transform)
         {
-            string key = GroupKey(group.name);
-            if (IsNonSelectable(group.name)) continue;
-
-            // Some groups ship with a single large MeshCollider that would swallow taps meant for their children.
+            // Some groups (including non-selectable backdrops like Cytoplasm) ship with a legacy collider
+            // that would block or clutter raycasts meant for organelles inside them.
             foreach (Collider legacy in group.GetComponents<Collider>())
                 legacy.enabled = false;
+
+            string key = GroupKey(group.name);
+            if (IsNonSelectable(group.name)) continue;
 
             if (group.childCount == 0 || WholeGroup.Contains(key))
             {
@@ -117,10 +118,14 @@ public class CellOrganelleSetup : MonoBehaviour
         var target = go.GetComponent<OrganelleTarget>();
         if (target == null) target = go.AddComponent<OrganelleTarget>();
 
-        //if (Info.TryGetValue(key, out var entry))
-        //    target.Initialize(entry.name, entry.pages);
-        //else
-        //    target.Initialize(Humanize(key), new string[] {"No description avaiable."});
+        OrganelleData data = go.GetComponentInParent<OrganelleData>();
+        if (data != null)
+        {
+            string displayName = string.IsNullOrEmpty(data.organelleName)
+                ? Humanize(GroupKey(go.name))
+                : data.organelleName.Trim();
+            target.Initialize(displayName, data.pages);
+        }
 
         foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
             EnsureCollider(r);
@@ -133,7 +138,7 @@ public class CellOrganelleSetup : MonoBehaviour
         var filter = r.GetComponent<MeshFilter>();
         if (filter == null || filter.sharedMesh == null) return;
 
-        if (useMeshColliders)
+        if (useMeshColliders && filter.sharedMesh.isReadable)
         {
             r.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
         }
