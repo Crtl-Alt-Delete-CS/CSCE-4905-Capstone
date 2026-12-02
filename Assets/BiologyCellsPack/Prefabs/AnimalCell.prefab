@@ -17931,7 +17931,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a07957c9f93775845a1d82728a668f72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OrganelleData
-  organelleName: Endoplasmic Reticulum (ER)
+  organelleName: Endoplasmic Reticulum
   pages:
   - (pronounced en-doh-PLAZ-mik rih-TIK-yuh-lum) Because that is a mouthful, scientists usually just call it the "ER" for short! Just like a busy city has a giant factory to manufacture goods and a highway system to deliver them, a cell needs a way to build and transport important materials. That huge job belongs to the endoplasmic reticulum.
   - 'What Do They Do? The ER is divided into two different workspaces: Rough and Smooth. The Rough ER acts like a protein factory, building the main materials the body needs to grow and heal. The Smooth ER has a different job, it builds lipids (fats) and acts like a cleaning crew to break down harmful toxins. Once these materials are built, the ER works like a twisting highway to ship them where they need to go.'

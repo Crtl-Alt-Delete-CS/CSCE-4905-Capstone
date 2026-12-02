@@ -1,4 +1,4 @@
-    using UnityEngine;
+using UnityEngine;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.EventSystems;
@@ -49,7 +49,7 @@ public class ARPlacementManager : MonoBehaviour
     private Image crossSectionTrackImage;
     private Image crossSectionFillImage;
     private Image crossSectionHandleImage;
-    private Image arStatusBackdropImage;
+    //private Image arStatusBackdropImage;
     private Text arStatusLabel;
 
     public event System.Action OnCrossSectionUIChanged;
@@ -121,6 +121,30 @@ public class ARPlacementManager : MonoBehaviour
             Destroy(sliderHandleTexture);
     }
 
+    private void OnEnable()
+    {
+        OrganelleSelectionManager.OnOrganelleSelected += HandleOrganelleSelected;
+        OrganelleSelectionManager.OnSelectionCleared += HandleOrganelleCleared;
+    }
+
+    private void OnDisable()
+    {
+        OrganelleSelectionManager.OnOrganelleSelected -= HandleOrganelleSelected;
+        OrganelleSelectionManager.OnSelectionCleared -= HandleOrganelleCleared;
+    }
+
+    private void HandleOrganelleSelected(OrganelleTarget _)
+    {
+        if (arStatusLabel != null)
+            arStatusLabel.gameObject.SetActive(false);
+    }
+
+    private void HandleOrganelleCleared()
+    {
+        if (arStatusLabel != null)
+            arStatusLabel.gameObject.SetActive(true);
+    }
+
     private void Start()
     {
         accessibility = AccessibilityManager.Instance;
@@ -171,31 +195,39 @@ public class ARPlacementManager : MonoBehaviour
         UIThemePalette palette = accessibility.CurrentPalette;
         float textScale = accessibility.TextScaleMultiplier;
 
-        ApplyButtonTheme(homeButtonImage, homeButtonLabel, palette, 32, textScale);
-        ApplyButtonTheme(modeButtonImage, modeButtonLabel, palette, 32, textScale);
-    
-        if (crossSectionBgImage != null)
+        if (homeButtonImage != null)
+            homeButtonImage.color = palette.AROverlaySurface;
+        if (homeButtonLabel != null)
         {
-            crossSectionBgImage.color = palette.AROverlaySurface;
-            ApplyOutline(crossSectionBgImage.gameObject, palette);
+            homeButtonLabel.color = palette.MainText;
+            homeButtonLabel.fontSize = Mathf.RoundToInt(32 * textScale);
         }
+
+        if (modeButtonImage != null)
+            modeButtonImage.color = palette.AROverlaySurface;
+        if (modeButtonLabel != null)
+        {
+            modeButtonLabel.color = palette.MainText;
+            modeButtonLabel.fontSize = Mathf.RoundToInt(32 * textScale);
+        }
+
+        if (crossSectionBgImage != null)
+            crossSectionBgImage.color = palette.AROverlaySurface;
 
         if (crossSectionTitleLabel != null)
         {
             crossSectionTitleLabel.color = palette.MainText;
-            ConfigureScaledLegacyText(crossSectionTitleLabel, 22, 14, textScale);
+            crossSectionTitleLabel.fontSize = Mathf.RoundToInt(22 * textScale);
         }
 
         if (crossSectionValueLabel != null)
-        {
-            ConfigureScaledLegacyText(crossSectionValueLabel, 22, 14, textScale);
-        }
-        
+            crossSectionValueLabel.fontSize = Mathf.RoundToInt(22 * textScale);
+
         if (crossSectionTrackImage != null)
         {
-            Color trackcolor = palette.MutedText;
-            trackcolor.a = 0.35f;
-            crossSectionTrackImage.color = trackcolor;
+            Color trackColor = palette.MutedText;
+            trackColor.a = 0.30f;
+            crossSectionTrackImage.color = trackColor;
         }
 
         if (crossSectionFillImage != null)
@@ -206,16 +238,10 @@ public class ARPlacementManager : MonoBehaviour
 
         UpdateCrossSectionReadout(CrossSectionSliceAmount);
 
-        if (arStatusBackdropImage != null)
-        {
-            arStatusBackdropImage.color = palette.AROverlaySurface;
-            ApplyOutline(arStatusBackdropImage.gameObject, palette);
-        }
-
         if (arStatusLabel != null)
         {
             arStatusLabel.color = palette.MainText;
-            ConfigureScaledLegacyText(arStatusLabel, 28, 16, textScale);
+            arStatusLabel.fontSize = Mathf.RoundToInt(24 * textScale);
         }
     }
 
@@ -361,37 +387,16 @@ public class ARPlacementManager : MonoBehaviour
 
         BuildCrossSectionControl(arControls.transform);
 
-        // Backdrop pill behind AR status text for contrast over any camera feed
-        GameObject statusBackdrop = new GameObject(
-            "AR Status Backdrop",
-            typeof(RectTransform),
-            typeof(Image)
-        );
-        statusBackdrop.transform.SetParent(arControls.transform, false);
-        RectTransform statusRect = statusBackdrop.GetComponent<RectTransform>();
-        statusRect.anchorMin = new Vector2(0.06f, 0.035f);
-        statusRect.anchorMax = new Vector2(0.94f, 0.105f);
-        statusRect.offsetMin = Vector2.zero;
-        statusRect.offsetMax = Vector2.zero;
-
-        arStatusBackdropImage = statusBackdrop.GetComponent<Image>();
-        arStatusBackdropImage.color = palette.AROverlaySurface;
-        arStatusBackdropImage.raycastTarget = false;
-
         arStatusLabel = AddLabel(
             arControls.transform,
             "Starting AR...",
             30,
             FontStyle.Normal,
-            Color.white,
+            palette.MainText,
             new Vector2(0.10f, 0.04f),
             new Vector2(0.90f, 0.10f),
             TextAnchor.MiddleCenter
         );
-
-        RectTransform labelRect = arStatusLabel.GetComponent<RectTransform>();
-        labelRect.offsetMin = new Vector2(18f, 6f);
-        labelRect.offsetMax = new Vector2(-18f, -6f);
 
         arControls.SetActive(false);
     }
@@ -514,6 +519,9 @@ public class ARPlacementManager : MonoBehaviour
 
         if (arControls != null)
             arControls.SetActive(active);
+
+        if (arStatusLabel != null)
+            arStatusLabel.gameObject.SetActive(true);
 
         if (!active && cellControlsPanel != null)
             cellControlsPanel.SetActive(false);
@@ -688,9 +696,6 @@ public class ARPlacementManager : MonoBehaviour
             Vector2.one,
             TextAnchor.MiddleCenter
         );
-        RectTransform labelRect = buttonLabel.GetComponent<RectTransform>();
-        labelRect.offsetMin = new Vector2(8f, 4f);
-        labelRect.offsetMax = new Vector2(-8f, -4f);
 
         return button;
     }
@@ -722,7 +727,7 @@ public class ARPlacementManager : MonoBehaviour
             "CROSS SECTION",
             22,
             FontStyle.Bold,
-            Color.white,
+            palette.MainText,
             new Vector2(0.04f, 0.52f),
             new Vector2(0.74f, 0.92f),
             TextAnchor.MiddleLeft
@@ -733,7 +738,7 @@ public class ARPlacementManager : MonoBehaviour
             "0%",
             22,
             FontStyle.Bold,
-            new Color(0.75f, 0.85f, 0.83f, 1f),
+            palette.MutedText,
             new Vector2(0.74f, 0.52f),
             new Vector2(0.96f, 0.92f),
             TextAnchor.MiddleRight

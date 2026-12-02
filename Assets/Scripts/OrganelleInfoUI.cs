@@ -24,11 +24,24 @@ public class OrganelleInfoUI : MonoBehaviour
     public Button soundButton;
     public Button closeButton;
 
+    private AccessibilityManager accessibility;
+    private Image panelBorderImage;
+    private Image cardSurfaceImage;
+    private Image descriptionSurfaceImage;
+    private TMP_Text sectionLabel;
+
+    private Image closeButtonImage;
+    private TMP_Text closeButtonLabel;
+    private Image nextButtonImage;
+    private TMP_Text nextButtonLabel;
+    private Image soundButtonImage;
+    private TMP_Text soundButtonLabel;
+
     private Button singleViewButton;
     private TMP_Text singleViewLabel;
     private Image singleViewImage;
+    private bool isSingleViewActive;
 
-    private AppUITheme theme;
     private Sprite roundedSprite;
     private Texture2D roundedTexture;
     private ScrollRect descriptionScroll;
@@ -52,9 +65,7 @@ public class OrganelleInfoUI : MonoBehaviour
         if (panelRoot == null)
             return;
 
-        theme = AppUITheme.Load();
-        if (theme == null)
-            throw new System.InvalidOperationException("The AppUITheme asset is missing from Resources.");
+        accessibility = AccessibilityManager.Instance;
 
         roundedSprite = CreateRoundedSprite();
         ConfigurePanel();
@@ -63,6 +74,11 @@ public class OrganelleInfoUI : MonoBehaviour
         ConfigureAddedControls();
         CreateSingleViewButton();
         HideAddedControls();
+
+        accessibility.OnSettingsChanged -= ApplyAccessibility;
+        accessibility.OnSettingsChanged += ApplyAccessibility;
+        ApplyAccessibility();
+
         panelRoot.SetActive(false);
     }
 
@@ -82,6 +98,9 @@ public class OrganelleInfoUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (accessibility != null)
+            accessibility.OnSettingsChanged -= ApplyAccessibility;
+
         if (roundedSprite != null)
             Destroy(roundedSprite);
 
@@ -89,8 +108,79 @@ public class OrganelleInfoUI : MonoBehaviour
             Destroy(roundedTexture);
     }
 
+    private void ApplyAccessibility()
+    {
+        if (accessibility == null)
+            return;
+
+        UIThemePalette palette = accessibility.CurrentPalette;
+        float textScale = accessibility.TextScaleMultiplier;
+
+        if (panelBorderImage != null)
+            panelBorderImage.color = palette.Border;
+
+        if (cardSurfaceImage != null)
+            cardSurfaceImage.color = palette.CardSurface;
+
+        if (descriptionSurfaceImage != null)
+            descriptionSurfaceImage.color = palette.MutedSurface;
+
+        if (sectionLabel != null)
+        {
+            sectionLabel.color = palette.Primary;
+            sectionLabel.fontSize = 18f * textScale;
+        }
+
+        if (organelleTitle != null)
+        {
+            organelleTitle.color = palette.MainText;
+            organelleTitle.fontSize = 40f * textScale;
+            organelleTitle.fontSizeMax = 40f * textScale;
+        }
+
+        if (organelleDescription != null)
+        {
+            organelleDescription.color = palette.MainText;
+            organelleDescription.fontSize = 29f * textScale;
+
+            if (panelRoot != null && panelRoot.activeInHierarchy)
+            {
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(organelleDescription.rectTransform);
+            }
+        }
+
+        if (closeButtonImage != null)
+            closeButtonImage.color = palette.SecondarySurface;
+        if (closeButtonLabel != null)
+            closeButtonLabel.color = palette.MainText;
+
+        if (nextButtonImage != null)
+            nextButtonImage.color = palette.SecondarySurface;
+        if (nextButtonLabel != null)
+        {
+            nextButtonLabel.color = palette.MainText;
+            nextButtonLabel.fontSize = 20f * textScale;
+        }
+
+        if (soundButtonImage != null)
+            soundButtonImage.color = palette.SecondarySurface;
+        if (soundButtonLabel != null)
+        {
+            soundButtonLabel.color = palette.MainText;
+            soundButtonLabel.fontSize = 20f * textScale;
+        }
+
+        if (singleViewLabel != null)
+            singleViewLabel.fontSize = 20f * textScale;
+
+        RefreshSingleViewButton(isSingleViewActive);
+    }
+
     private void ConfigurePanel()
     {
+        UIThemePalette palette = accessibility.CurrentPalette;
+
         RectTransform panelRect = panelRoot.GetComponent<RectTransform>();
         if (panelRect != null)
         {
@@ -100,23 +190,25 @@ public class OrganelleInfoUI : MonoBehaviour
             panelRect.offsetMax = Vector2.zero;
         }
 
-        Image panelImage = panelRoot.GetComponent<Image>();
-        if (panelImage != null)
+        panelBorderImage = panelRoot.GetComponent<Image>();
+        if (panelBorderImage != null)
         {
-            panelImage.sprite = roundedSprite;
-            panelImage.type = Image.Type.Sliced;
-            panelImage.color = theme.Border;
-            panelImage.raycastTarget = true;
+            panelBorderImage.sprite = roundedSprite;
+            panelBorderImage.type = Image.Type.Sliced;
+            panelBorderImage.color = palette.Border;
+            panelBorderImage.raycastTarget = true;
         }
 
-        GameObject surface = CreateImage("Info Card Surface", panelRoot.transform, theme.CardSurface);
+        GameObject surface = CreateImage("Info Card Surface", panelRoot.transform, palette.CardSurface);
+        cardSurfaceImage = surface.GetComponent<Image>();
         RectTransform surfaceRect = surface.GetComponent<RectTransform>();
         Stretch(surfaceRect);
         surfaceRect.offsetMin = Vector2.one * 2f;
         surfaceRect.offsetMax = Vector2.one * -2f;
         surface.transform.SetAsFirstSibling();
 
-        GameObject descriptionSurface = CreateImage("Description Surface", panelRoot.transform, theme.MutedSurface);
+        GameObject descriptionSurface = CreateImage("Description Surface", panelRoot.transform, palette.MutedSurface);
+        descriptionSurfaceImage = descriptionSurface.GetComponent<Image>();
         RectTransform descriptionSurfaceRect = descriptionSurface.GetComponent<RectTransform>();
         descriptionSurfaceRect.anchorMin = new Vector2(0.055f, 0.09f);
         descriptionSurfaceRect.anchorMax = new Vector2(0.945f, 0.63f);
@@ -124,19 +216,19 @@ public class OrganelleInfoUI : MonoBehaviour
         descriptionSurfaceRect.offsetMax = Vector2.zero;
         descriptionSurface.transform.SetSiblingIndex(1);
 
-        TMP_Text sectionLabel = CreateText("Organelle Label", panelRoot.transform);
+        sectionLabel = CreateText("Organelle Label", panelRoot.transform);
         sectionLabel.text = "CELL PART";
         sectionLabel.fontSize = 18f;
         sectionLabel.fontStyle = FontStyles.Bold;
         sectionLabel.characterSpacing = 2f;
-        sectionLabel.color = theme.Primary;
+        sectionLabel.color = palette.Primary;
         sectionLabel.alignment = TextAlignmentOptions.Left;
         SetAnchors(sectionLabel.rectTransform, new Vector2(0.07f, 0.84f), new Vector2(0.82f, 0.96f));
 
         if (organelleTitle != null)
         {
             SetAnchors(organelleTitle.rectTransform, new Vector2(0.07f, 0.66f), new Vector2(0.82f, 0.85f));
-            organelleTitle.rectTransform.offsetMin = new Vector2(0f, 0f);
+            organelleTitle.rectTransform.offsetMin = Vector2.zero;
             organelleTitle.rectTransform.offsetMax = Vector2.zero;
             organelleTitle.fontSize = 40f;
             organelleTitle.fontSizeMin = 28f;
@@ -145,7 +237,7 @@ public class OrganelleInfoUI : MonoBehaviour
             organelleTitle.textWrappingMode = TextWrappingModes.NoWrap;
             organelleTitle.overflowMode = TextOverflowModes.Ellipsis;
             organelleTitle.fontStyle = FontStyles.Bold;
-            organelleTitle.color = theme.MainText;
+            organelleTitle.color = palette.MainText;
             organelleTitle.alignment = TextAlignmentOptions.MidlineLeft;
             organelleTitle.raycastTarget = false;
         }
@@ -155,6 +247,8 @@ public class OrganelleInfoUI : MonoBehaviour
     {
         if (organelleDescription == null)
             return;
+
+        UIThemePalette palette = accessibility.CurrentPalette;
 
         GameObject viewportObject = new GameObject("Description Viewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
         viewportObject.transform.SetParent(panelRoot.transform, false);
@@ -180,7 +274,7 @@ public class OrganelleInfoUI : MonoBehaviour
         organelleDescription.textWrappingMode = TextWrappingModes.Normal;
         organelleDescription.overflowMode = TextOverflowModes.Overflow;
         organelleDescription.lineSpacing = 4f;
-        organelleDescription.color = theme.MainText;
+        organelleDescription.color = palette.MainText;
         organelleDescription.alignment = TextAlignmentOptions.TopLeft;
         organelleDescription.margin = new Vector4(2f, 8f, 2f, 8f);
         organelleDescription.raycastTarget = false;
@@ -209,6 +303,8 @@ public class OrganelleInfoUI : MonoBehaviour
         if (closeButton == null)
             return;
 
+        UIThemePalette palette = accessibility.CurrentPalette;
+
         RectTransform closeRect = closeButton.GetComponent<RectTransform>();
         closeRect.anchorMin = new Vector2(0.88f, 0.79f);
         closeRect.anchorMax = new Vector2(0.98f, 0.97f);
@@ -216,24 +312,24 @@ public class OrganelleInfoUI : MonoBehaviour
         closeRect.offsetMax = Vector2.zero;
         closeButton.transition = Selectable.Transition.None;
 
-        Image closeImage = closeButton.GetComponent<Image>();
-        if (closeImage != null)
+        closeButtonImage = closeButton.GetComponent<Image>();
+        if (closeButtonImage != null)
         {
-            closeImage.sprite = roundedSprite;
-            closeImage.type = Image.Type.Sliced;
-            closeImage.color = theme.SecondarySurface;
+            closeButtonImage.sprite = roundedSprite;
+            closeButtonImage.type = Image.Type.Sliced;
+            closeButtonImage.color = palette.SecondarySurface;
         }
 
-        TMP_Text closeText = closeButton.GetComponentInChildren<TMP_Text>(true);
-        if (closeText != null)
+        closeButtonLabel = closeButton.GetComponentInChildren<TMP_Text>(true);
+        if (closeButtonLabel != null)
         {
-            closeText.text = "×";
-            closeText.fontSize = 38f;
-            closeText.fontStyle = FontStyles.Bold;
-            closeText.color = theme.MainText;
-            closeText.alignment = TextAlignmentOptions.Center;
-            closeText.raycastTarget = false;
-            Stretch(closeText.rectTransform);
+            closeButtonLabel.text = "×";
+            closeButtonLabel.fontSize = 38f;
+            closeButtonLabel.fontStyle = FontStyles.Bold;
+            closeButtonLabel.color = palette.MainText;
+            closeButtonLabel.alignment = TextAlignmentOptions.Center;
+            closeButtonLabel.raycastTarget = false;
+            Stretch(closeButtonLabel.rectTransform);
         }
 
         closeButton.onClick.RemoveListener(ClearSelection);
@@ -243,14 +339,16 @@ public class OrganelleInfoUI : MonoBehaviour
 
     private void ConfigureAddedControls()
     {
-        ConfigureAddedButton(nextButton, "NEXT", new Vector2(0.53f, 0.02f), new Vector2(0.74f, 0.10f));
-        ConfigureAddedButton(soundButton, "SOUND", new Vector2(0.76f, 0.02f), new Vector2(0.97f, 0.10f));
+        ConfigureAddedButton(nextButton, "NEXT", new Vector2(0.53f, 0.02f), new Vector2(0.74f, 0.10f), out nextButtonImage, out nextButtonLabel);
+        ConfigureAddedButton(soundButton, "SOUND", new Vector2(0.76f, 0.02f), new Vector2(0.97f, 0.10f), out soundButtonImage, out soundButtonLabel);
     }
 
     private void CreateSingleViewButton()
     {
         if (panelRoot == null)
             return;
+
+        UIThemePalette palette = accessibility.CurrentPalette;
 
         GameObject buttonObject = new GameObject("Single View Button", typeof(RectTransform), typeof(Image), typeof(Button));
         buttonObject.transform.SetParent(panelRoot.transform, false);
@@ -259,7 +357,7 @@ public class OrganelleInfoUI : MonoBehaviour
         singleViewImage = buttonObject.GetComponent<Image>();
         singleViewImage.sprite = roundedSprite;
         singleViewImage.type = Image.Type.Sliced;
-        singleViewImage.color = theme.SecondarySurface;
+        singleViewImage.color = palette.SecondarySurface;
 
         SetAnchors(singleViewButton.GetComponent<RectTransform>(), new Vector2(0.055f, 0.02f), new Vector2(0.50f, 0.10f));
         singleViewButton.transition = Selectable.Transition.None;
@@ -269,7 +367,7 @@ public class OrganelleInfoUI : MonoBehaviour
         singleViewLabel = CreateText("Label", buttonObject.transform);
         singleViewLabel.fontSize = 20f;
         singleViewLabel.fontStyle = FontStyles.Bold;
-        singleViewLabel.color = theme.MainText;
+        singleViewLabel.color = palette.MainText;
         singleViewLabel.alignment = TextAlignmentOptions.Center;
         Stretch(singleViewLabel.rectTransform);
         RefreshSingleViewButton(false);
@@ -284,40 +382,50 @@ public class OrganelleInfoUI : MonoBehaviour
 
     private void RefreshSingleViewButton(bool isolated)
     {
-        if (singleViewLabel != null)
-            singleViewLabel.text = isolated ? "FULL CELL" : "SINGLE VIEW";
+        isSingleViewActive = isolated;
+
+        UIThemePalette palette = accessibility != null
+            ? accessibility.CurrentPalette
+            : AccessibilityManager.Instance.CurrentPalette;
 
         if (singleViewLabel != null)
-            singleViewLabel.color = isolated ? theme.AppBackground : theme.MainText;
+        {
+            singleViewLabel.text = isolated ? "FULL CELL" : "SINGLE VIEW";
+            singleViewLabel.color = isolated ? palette.OnPrimaryText : palette.MainText;
+        }
 
         if (singleViewImage != null)
-            singleViewImage.color = isolated ? theme.Primary : theme.SecondarySurface;
+            singleViewImage.color = isolated ? palette.Primary : palette.SecondarySurface;
     }
 
-    private void ConfigureAddedButton(Button button, string label, Vector2 anchorMin, Vector2 anchorMax)
+    private void ConfigureAddedButton(Button button, string label, Vector2 anchorMin, Vector2 anchorMax, out Image buttonImage, out TMP_Text buttonText)
     {
+        buttonImage = null;
+        buttonText = null;
         if (button == null)
             return;
+
+        UIThemePalette palette = accessibility.CurrentPalette;
 
         RectTransform buttonRect = button.GetComponent<RectTransform>();
         SetAnchors(buttonRect, anchorMin, anchorMax);
         button.transition = Selectable.Transition.None;
 
-        Image buttonImage = button.GetComponent<Image>();
+        buttonImage = button.GetComponent<Image>();
         if (buttonImage != null)
         {
             buttonImage.sprite = roundedSprite;
             buttonImage.type = Image.Type.Sliced;
-            buttonImage.color = theme.SecondarySurface;
+            buttonImage.color = palette.SecondarySurface;
         }
 
-        TMP_Text buttonText = button.GetComponentInChildren<TMP_Text>(true);
+        buttonText = button.GetComponentInChildren<TMP_Text>(true);
         if (buttonText != null)
         {
             buttonText.text = label;
             buttonText.fontSize = 20f;
             buttonText.fontStyle = FontStyles.Bold;
-            buttonText.color = theme.MainText;
+            buttonText.color = palette.MainText;
             buttonText.alignment = TextAlignmentOptions.Center;
             buttonText.raycastTarget = false;
             Stretch(buttonText.rectTransform);
@@ -369,8 +477,12 @@ public class OrganelleInfoUI : MonoBehaviour
         currentPages = pages;
         currentAudioClips = pageClips;
         currentPageIndex = 0;
+
+        bool singleView = OrganelleSelectionManager.Instance != null && OrganelleSelectionManager.Instance.IsSingleView;
+        isSingleViewActive = singleView;
+
+        ApplyAccessibility();
         UpdatePageDisplay();
-        RefreshSingleViewButton(OrganelleSelectionManager.Instance.IsSingleView);
     }
 
     private AudioClip[] FindAudioClips(string organelleName)

@@ -18,7 +18,10 @@ public class CellControlsSidebar : MonoBehaviour
     [Tooltip("Drag the MODE button here so Controls matches it exactly.")]
     [SerializeField] private Button modeButton;
 
+    private AccessibilityManager accessibility;
+    private Button[] sidebarButtons; 
     private GameObject sidebar;
+    private Image toggleImage;
     private TMP_Text toggleLabel;
     private Button crossSectionButton;
     private Image crossSectionButtonImage;
@@ -28,7 +31,9 @@ public class CellControlsSidebar : MonoBehaviour
 
     private void Start()
     {
-        Button[] buttons =
+        accessibility = AccessibilityManager.Instance;
+
+        sidebarButtons = new[]
         {
             animalButton,
             plantButton,
@@ -39,7 +44,7 @@ public class CellControlsSidebar : MonoBehaviour
             clearButton
         };
 
-        foreach (Button button in buttons)
+        foreach (Button button in sidebarButtons)
         {
             if (button == null)
             {
@@ -49,60 +54,60 @@ public class CellControlsSidebar : MonoBehaviour
             }
         }
 
-            if (cellInteraction == null)
-    {
-        cellInteraction = FindFirstObjectByType<ARCellInteraction>();
-    }
+        if (cellInteraction == null)
+        {
+            cellInteraction = FindFirstObjectByType<ARCellInteraction>();
+        }
 
-    if (cellInteraction == null)
-    {
-        Debug.LogError(
-            "ARCellInteraction could not be found.",
-            this);
-        return;
-    }
+        if (cellInteraction == null)
+        {
+            Debug.LogError(
+                "ARCellInteraction could not be found.",
+                this);
+            return;
+        }
 
-    // Replace Inspector callbacks with known-good callbacks.
+        // Replace Inspector callbacks with known-good callbacks.
 
-    // Animal
-    animalButton.onClick = new Button.ButtonClickedEvent();
-    animalButton.onClick.AddListener(
-        cellInteraction.SelectAnimalCell);
-    animalButton.onClick.AddListener(CloseSidebar);
+        // Animal
+        animalButton.onClick = new Button.ButtonClickedEvent();
+        animalButton.onClick.AddListener(
+            cellInteraction.SelectAnimalCell);
+        animalButton.onClick.AddListener(CloseSidebar);
 
-    // Plant
-    plantButton.onClick = new Button.ButtonClickedEvent();
-    plantButton.onClick.AddListener(
-        cellInteraction.SelectPlantCell);
-    plantButton.onClick.AddListener(CloseSidebar);
+        // Plant
+        plantButton.onClick = new Button.ButtonClickedEvent();
+        plantButton.onClick.AddListener(
+            cellInteraction.SelectPlantCell);
+        plantButton.onClick.AddListener(CloseSidebar);
 
-    // Bacterial
-    bacterialButton.onClick = new Button.ButtonClickedEvent();
-    bacterialButton.onClick.AddListener(
-        cellInteraction.SelectBacterialCell);
-    bacterialButton.onClick.AddListener(CloseSidebar);
+        // Bacterial
+        bacterialButton.onClick = new Button.ButtonClickedEvent();
+        bacterialButton.onClick.AddListener(
+            cellInteraction.SelectBacterialCell);
+        bacterialButton.onClick.AddListener(CloseSidebar);
 
-    // Fungal
-    fungalButton.onClick = new Button.ButtonClickedEvent();
-    fungalButton.onClick.AddListener(
-        cellInteraction.SelectFungalCell);
-    fungalButton.onClick.AddListener(CloseSidebar);
+        // Fungal
+        fungalButton.onClick = new Button.ButtonClickedEvent();
+        fungalButton.onClick.AddListener(
+            cellInteraction.SelectFungalCell);
+        fungalButton.onClick.AddListener(CloseSidebar);
 
-    // Reset
-    resetButton.onClick = new Button.ButtonClickedEvent();
-    resetButton.onClick.AddListener(
-        cellInteraction.ResetCell);
+        // Reset
+        resetButton.onClick = new Button.ButtonClickedEvent();
+        resetButton.onClick.AddListener(
+            cellInteraction.ResetCell);
 
-    // Recenter
-    recenterButton.onClick = new Button.ButtonClickedEvent();
-    recenterButton.onClick.AddListener(
-        cellInteraction.RecenterCell);
+        // Recenter
+        recenterButton.onClick = new Button.ButtonClickedEvent();
+        recenterButton.onClick.AddListener(
+            cellInteraction.RecenterCell);
 
-    // Clear
-    clearButton.onClick = new Button.ButtonClickedEvent();
-    clearButton.onClick.AddListener(
-        cellInteraction.ClearCell);
-        
+        // Clear
+        clearButton.onClick = new Button.ButtonClickedEvent();
+        clearButton.onClick.AddListener(
+            cellInteraction.ClearCell);
+
 
         RectTransform canvasRect = GetComponent<RectTransform>();
 
@@ -157,9 +162,9 @@ public class CellControlsSidebar : MonoBehaviour
         // EXISTING SIDEBAR BUTTONS
         //
 
-        for (int i = 0; i < buttons.Length; i++)
+        for (int i = 0; i < sidebarButtons.Length; i++)
         {
-            Button button = buttons[i];
+            Button button = sidebarButtons[i];
 
             button.transform.SetParent(panelRect, false);
             button.transform.localScale = Vector3.one;
@@ -190,26 +195,18 @@ public class CellControlsSidebar : MonoBehaviour
                 button.GetComponent<Image>();
 
             if (background != null)
-            {
-                background.color = i < 4
-                    ? new Color32(36, 52, 71, 255)
-                    : new Color32(48, 65, 82, 255);
-
                 button.targetGraphic = background;
-            }
 
             TMP_Text label =
                 button.GetComponentInChildren<TMP_Text>(true);
 
             if (label != null)
             {
-                label.color = Color.white;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 16;
                 label.fontSizeMax = 36;
                 label.alignment =
                     TextAlignmentOptions.Center;
-
                 label.raycastTarget = false;
             }
 
@@ -238,7 +235,7 @@ public class CellControlsSidebar : MonoBehaviour
             new Vector2(0.66f, 0.91f),
             new Vector2(0.94f, 0.97f));
 
-        Image toggleImage =
+        toggleImage =
             toggleObject.GetComponent<Image>();
 
         Button toggleButton =
@@ -274,10 +271,6 @@ public class CellControlsSidebar : MonoBehaviour
         }
         else
         {
-            // Fallback if MODE was not assigned.
-            toggleImage.color =
-                new Color(0.035f, 0.12f, 0.105f, 0.88f);
-
             toggleButton.transition =
                 Selectable.Transition.ColorTint;
         }
@@ -321,13 +314,11 @@ public class CellControlsSidebar : MonoBehaviour
                 toggleLabel.font = modeText.font;
                 toggleLabel.fontSize = modeText.fontSize;
                 toggleLabel.fontStyle = modeText.fontStyle;
-                toggleLabel.color = modeText.color;
             }
         }
         else if (sampleText != null)
         {
             toggleLabel.font = sampleText.font;
-            toggleLabel.color = Color.white;
             toggleLabel.fontStyle = FontStyles.Bold;
         }
 
@@ -340,7 +331,56 @@ public class CellControlsSidebar : MonoBehaviour
 
         toggleLabel.raycastTarget = false;
 
+        accessibility.OnSettingsChanged -= ApplyAccessibility;
+        accessibility.OnSettingsChanged += ApplyAccessibility;
+        ApplyAccessibility();
+
         CloseSidebar();
+    }
+
+    private void ApplyAccessibility()
+    {
+        if (accessibility == null)
+            return;
+
+        UIThemePalette palette = accessibility.CurrentPalette;
+        float textScale = accessibility.TextScaleMultiplier;
+
+        if (sidebarButtons != null)
+        {
+            for (int i = 0; i < sidebarButtons.Length; i ++)
+            {
+                Button button = sidebarButtons[i];
+                if (button == null)
+                    continue;
+
+                Image background = button.GetComponent<Image>();
+                if (background != null)
+                {
+                    background.color = i < 4 ? palette.CardSurface : palette.SecondarySurface;
+                }
+
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                if (label != null)
+                {
+                    label.color = palette.MainText;
+                    label.fontSizeMin = 14f;
+                    label.fontSizeMax = 36f * textScale;
+                }
+            }
+        }
+
+        if (toggleImage != null)
+            toggleImage.color = palette.AROverlaySurface;
+
+        if (toggleLabel != null)
+        {
+            toggleLabel.color = palette.MainText;
+            toggleLabel.fontSizeMin = 12f;
+            toggleLabel.fontSizeMax = 36f * textScale;
+        }
+
+        RefreshCrossSectionButton();
     }
 
     private static void SetAnchors(
@@ -386,6 +426,9 @@ public class CellControlsSidebar : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (accessibility != null)
+            accessibility.OnSettingsChanged -= ApplyAccessibility;
+
         if (placementManager != null)
             placementManager.OnCrossSectionUIChanged -= RefreshCrossSectionButton;
     }
@@ -422,7 +465,6 @@ public class CellControlsSidebar : MonoBehaviour
             crossSectionButtonImage.material = templateImage.material;
             crossSectionButtonImage.pixelsPerUnitMultiplier = templateImage.pixelsPerUnitMultiplier;
         }
-        crossSectionButtonImage.color = new Color32(48, 65, 82, 255);
 
         crossSectionButton = buttonObject.GetComponent<Button>();
         crossSectionButton.targetGraphic = crossSectionButtonImage;
@@ -446,7 +488,6 @@ public class CellControlsSidebar : MonoBehaviour
         if (sampleText != null)
             crossSectionButtonLabel.font = sampleText.font;
         crossSectionButtonLabel.text = "Cross Section";
-        crossSectionButtonLabel.color = Color.white;
         crossSectionButtonLabel.fontStyle = FontStyles.Bold;
         crossSectionButtonLabel.enableAutoSizing = true;
         crossSectionButtonLabel.fontSizeMin = 16;
@@ -488,6 +529,17 @@ public class CellControlsSidebar : MonoBehaviour
         if (!isPlaneMode)
             return;
 
+        UIThemePalette palette = accessibility != null
+            ? accessibility.CurrentPalette
+            : AccessibilityManager.Instance.CurrentPalette;
+        float textScale = accessibility != null
+            ? accessibility.TextScaleMultiplier
+            : AccessibilityManager.Instance.TextScaleMultiplier;
+        
+        ///
+        crossSectionButtonLabel.fontSizeMin = 12f;
+        crossSectionButtonLabel.fontSizeMax = 36f * textScale;
+
         bool isSliderOpen = placementManager != null && placementManager.IsCrossSectionOpen;
         int percent = placementManager != null
             ? Mathf.RoundToInt(Mathf.Clamp01(placementManager.CrossSectionSliceAmount) * 100f)
@@ -495,16 +547,16 @@ public class CellControlsSidebar : MonoBehaviour
 
         if (isSliderOpen)
         {
-            crossSectionButtonImage.color = new Color(0f, 0.831f, 0.667f, 1f);
-            crossSectionButtonLabel.color = new Color(0.043f, 0.067f, 0.125f, 1f);
+            crossSectionButtonImage.color = palette.Primary;
+            crossSectionButtonLabel.color = palette.OnPrimaryText;
             crossSectionButtonLabel.text = "Hide Slice";
         }
         else
         {
-            crossSectionButtonImage.color = new Color32(48, 65, 82, 255);
+            crossSectionButtonImage.color = palette.SecondarySurface;
             crossSectionButtonLabel.color = percent > 0
-                ? new Color(0f, 0.831f, 0.667f, 1f)
-                : Color.white;
+                ? palette.Primary
+                : palette.MainText;
             crossSectionButtonLabel.text = percent > 0
                 ? $"Slice ({percent}%)"
                 : "Cross Section";
